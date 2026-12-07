@@ -99,3 +99,9 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
 }
+
+// The debug key is not an input Gradle tracks: an APK from the build cache would keep the key of the
+// build that made it. Packaging always runs, so every APK is signed with this machine's key.
+tasks.matching { it.name.startsWith("package") && it.name.endsWith("Debug") }.configureEach {
+    outputs.cacheIf { false }
+}

@@ -35,8 +35,12 @@ jobs:
       - name: Debug key
         env:
           DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
-        if: env.DEBUG_KEYSTORE != ''
-        run: mkdir -p ~/.android && echo "$DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+        run: |
+          if [ -z "$DEBUG_KEYSTORE" ]; then
+            echo "::warning::No DEBUG_KEYSTORE secret: this APK has a random key and won't update the installed app"
+          else
+            mkdir -p ~/.android && echo "$DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          fi
 
       # Says whether the keys are there and well formed, never what they are.
       - name: Check Telegram keys
