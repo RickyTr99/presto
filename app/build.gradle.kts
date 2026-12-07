@@ -21,8 +21,8 @@ val signingProps = Properties().apply {
 // Official builds get them from a GitHub Actions secret (TELEGRAM_API_ID/TELEGRAM_API_HASH); who builds
 // from source puts their own in local.properties (telegram.apiId/telegram.apiHash). Never in the repo.
 // Without them the app asks for custom keys before the phone number.
-val telegramApiId = System.getenv("TELEGRAM_API_ID") ?: localProps.getProperty("telegram.apiId") ?: "0"
-val telegramApiHash = System.getenv("TELEGRAM_API_HASH") ?: localProps.getProperty("telegram.apiHash") ?: ""
+val telegramApiId = System.getenv("TELEGRAM_API_ID")?.takeIf { it.isNotBlank() } ?: localProps.getProperty("telegram.apiId") ?: "0"
+val telegramApiHash = System.getenv("TELEGRAM_API_HASH")?.takeIf { it.isNotBlank() } ?: localProps.getProperty("telegram.apiHash") ?: ""
 
 // The commit a debug build comes from, in its version.
 val gitCommit = runCatching {

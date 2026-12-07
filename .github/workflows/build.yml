@@ -38,6 +38,18 @@ jobs:
         if: env.DEBUG_KEYSTORE != ''
         run: mkdir -p ~/.android && echo "$DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
 
+      # Says whether the keys are there and well formed, never what they are.
+      - name: Check Telegram keys
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          if [[ "$TELEGRAM_API_ID" =~ ^[0-9]+$ && "$TELEGRAM_API_HASH" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "Telegram keys: present and well formed"
+          else
+            echo "::warning::Telegram keys missing or malformed: this APK will ask for custom keys"
+          fi
+
       # Presto's Telegram keys come from the repository's secrets, never from the code.
       # Pull requests from forks get none: their APK asks for custom keys.
       - name: Build debug APK
