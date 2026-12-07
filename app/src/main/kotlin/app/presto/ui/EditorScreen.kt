@@ -1,0 +1,330 @@
+package app.presto.ui
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.presto.R
+import app.presto.messages.Messages
+import app.presto.messages.QuickIcon
+import app.presto.messages.QuickMessage
+import app.presto.messages.Sender
+import app.presto.telegram.Telegram
+
+/** Writes a quick message: recipient, text, the car's label, icon. [id] 0 = a new one. */
+@Composable
+fun EditorScreen(id: Long, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val original = remember(id) { Messages.get(id) }
+    var chatId by rememberSaveable { mutableStateOf(original?.chatId ?: 0L) }
+    var chatName by rememberSaveable { mutableStateOf(original?.chatTitle ?: "") }
+    var text by rememberSaveable { mutableStateOf(original?.text ?: "") }
+    var label by rememberSaveable { mutableStateOf(original?.label ?: "") }
+    var icon by rememberSaveable { mutableStateOf(original?.icon ?: QuickIcon.Car) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var dialog by rememberSaveable { mutableStateOf(Dialog.None) }
+    var sending by remember { mutableStateOf(false) }
+
+    val chats by Telegram.chats.collectAsStateWithLifecycle()
+    val me by Telegram.account.collectAsStateWithLifecycle()
+    val chat = remember(chats, chatId) { chats.firstOrNull { it.id == chatId } }
+    // The chat's name as Telegram has it now; the saved one while the chats load.
+    val title = chat?.let { chatTitle(it, me) } ?: chatName
+
+    val edited = QuickMessage(id, chatId, title, text.trim(), label.trim(), icon)
+    val canSave = chatId != 0L && edited.text.isNotEmpty()
+    val changed = if (original == null) chatId != 0L || text.isNotBlank() || label.isNotBlank() else edited != original
+
+    fun save() {
+        Messages.save(edited)
+        onClose()
+    }
+
+    fun sendNow() {
+        sending = true
+        val to = edited.chatTitle
+        Sender.launch {
+            val result = Sender.send(edited.chatId, to, edited.text, fromCar = false)
+            sending = false
+            val message = when (result) {
+                Telegram.SendResult.Sent -> resources.getString(R.string.sent_to, to)
+                Telegram.SendResult.Pending -> resources.getString(R.string.sent_pending)
+                Telegram.SendResult.NotLinked -> resources.getString(R.string.car_not_linked)
+                is Telegram.SendResult.Failed -> resources.getString(R.string.sent_failed, result.message)
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    BackHandler { if (changed) dialog = Dialog.Discard else onClose() }
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        TopBar(
+            stringResource(if (original == null) R.string.editor_new else R.string.editor_edit),
+            onBack = { if (changed) dialog = Dialog.Discard else onClose() },
+        ) {
+            Button(onClick = ::save, enabled = canSave) { Text(stringResource(R.string.editor_save)) }
+        }
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Spacer(Modifier.height(8.dp))
+            FieldLabel(stringResource(R.string.editor_to))
+            RecipientRow(title, chat) { picking = true }
+
+            Spacer(Modifier.height(12.dp))
+            FieldLabel(stringResource(R.string.editor_text))
+            PrestoTextField(
+                text,
+                { text = it.take(4000) },
+                Modifier.fillMaxWidth(),
+                singleLine = false,
+                minLines = 3,
+                capitalization = KeyboardCapitalization.Sentences,
+            )
+
+            Spacer(Modifier.height(12.dp))
+            FieldLabel(stringResource(R.string.editor_label))
+            PrestoTextField(
+                label,
+                { label = it.take(40) },
+                Modifier.fillMaxWidth(),
+                placeholder = text.trim().take(40).ifEmpty { null },
+                capitalization = KeyboardCapitalization.Sentences,
+            )
+
+            Spacer(Modifier.height(12.dp))
+            FieldLabel(stringResource(R.string.editor_icon))
+            IconGrid(icon) { icon = it }
+            Spacer(Modifier.height(24.dp))
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                onClick = { dialog = Dialog.Send },
+                enabled = canSave && !sending,
+                modifier = Modifier.weight(1f).height(52.dp),
+            ) {
+                if (sending) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Send, null, Modifier.size(20.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.editor_send_now), fontSize = 15.sp)
+                }
+            }
+            if (original != null) {
+                FilledTonalIconButton(
+                    onClick = { dialog = Dialog.Delete },
+                    modifier = Modifier.size(52.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Icon(Icons.Trash, stringResource(R.string.editor_delete), Modifier.size(22.dp))
+                }
+            }
+        }
+    }
+
+    when (dialog) {
+        Dialog.None -> {}
+        Dialog.Send -> ConfirmDialog(
+            title = stringResource(R.string.editor_send_title, title),
+            text = edited.text,
+            confirm = stringResource(R.string.editor_send),
+            onConfirm = ::sendNow,
+            onDismiss = { dialog = Dialog.None },
+        )
+        Dialog.Delete -> ConfirmDialog(
+            title = stringResource(R.string.editor_delete_title),
+            confirm = stringResource(R.string.editor_delete),
+            onConfirm = {
+                Messages.delete(id)
+                onClose()
+            },
+            onDismiss = { dialog = Dialog.None },
+        )
+        Dialog.Discard -> ConfirmDialog(
+            title = stringResource(R.string.editor_discard_title),
+            confirm = stringResource(R.string.editor_discard),
+            onConfirm = onClose,
+            onDismiss = { dialog = Dialog.None },
+        )
+    }
+
+    if (picking) {
+        ChatPicker(
+            onPick = {
+                chatId = it.id
+                chatName = it.title
+                picking = false
+            },
+            onBack = { picking = false },
+        )
+    }
+}
+
+private enum class Dialog { None, Send, Delete, Discard }
+
+@Composable
+private fun ConfirmDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = text?.let { { Text(it) } },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onConfirm()
+            }) { Text(confirm) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun RecipientRow(title: String, chat: Telegram.ChatInfo?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (title.isEmpty()) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Plus, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+            }
+            Text(
+                stringResource(R.string.editor_pick_chat),
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            ChatAvatar(title, chat?.photo, chat?.id ?: 0)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (chat != null) Text(stringResource(kindName(chat.kind)), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            }
+        }
+        Icon(Icons.Chevron, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** The icons, six a row; the chosen one outlined in the accent color. */
+@Composable
+private fun IconGrid(current: QuickIcon, onPick: (QuickIcon) -> Unit) {
+    val names = stringArrayIcons()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        QuickIcon.entries.chunked(6).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { icon ->
+                    val selected = icon == current
+                    val shape = RoundedCornerShape(14.dp)
+                    Box(
+                        Modifier.weight(1f).height(52.dp).clip(shape)
+                            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+                            .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
+                            .selectable(selected, role = Role.RadioButton, onClick = { onPick(icon) })
+                            .semantics { contentDescription = names.getValue(icon) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.of(icon),
+                            null,
+                            tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The icons' names, for TalkBack. */
+@Composable
+private fun stringArrayIcons(): Map<QuickIcon, String> = mapOf(
+    QuickIcon.Car to stringResource(R.string.icon_car),
+    QuickIcon.Go to stringResource(R.string.icon_go),
+    QuickIcon.Late to stringResource(R.string.icon_late),
+    QuickIcon.Home to stringResource(R.string.icon_home),
+    QuickIcon.Flag to stringResource(R.string.icon_flag),
+    QuickIcon.Place to stringResource(R.string.icon_place),
+    QuickIcon.Work to stringResource(R.string.icon_work),
+    QuickIcon.Heart to stringResource(R.string.icon_heart),
+    QuickIcon.Phone to stringResource(R.string.icon_phone),
+    QuickIcon.Shop to stringResource(R.string.icon_shop),
+    QuickIcon.Ok to stringResource(R.string.icon_ok),
+    QuickIcon.Chat to stringResource(R.string.icon_chat),
+)

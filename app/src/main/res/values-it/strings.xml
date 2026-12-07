@@ -3,24 +3,84 @@
     <string name="tab_messages">Messaggi</string>
     <string name="tab_settings">Impostazioni</string>
 
-    <string name="messages_title">Messaggi</string>
-    <string name="messages_subtitle">Un tocco in auto, e partono.</string>
-    <string name="messages_empty_title">Ancora nessun messaggio</string>
-    <string name="messages_empty_text">Scrivi i messaggi da mandare dall\'auto e scegli a chi.</string>
-    <string name="messages_new">Nuovo</string>
+    <string name="back">Indietro</string>
+    <string name="cancel">Annulla</string>
 
+    <!-- Messaggi -->
+    <string name="messages_title">Messaggi</string>
+    <string name="messages_empty">Ancora nessun messaggio</string>
+    <string name="messages_new">Nuovo</string>
+    <string name="messages_move">Sposta</string>
+    <string name="messages_last_send">Ultimo invio</string>
+
+    <!-- Editor -->
+    <string name="editor_new">Nuovo messaggio</string>
+    <string name="editor_edit">Modifica messaggio</string>
+    <string name="editor_save">Salva</string>
+    <string name="editor_to">A chi</string>
+    <string name="editor_pick_chat">Scegli una chat</string>
+    <string name="editor_text">Testo</string>
+    <string name="editor_label">Nome in auto</string>
+    <string name="editor_icon">Icona</string>
+    <string name="editor_send_now">Invia ora</string>
+    <string name="editor_send_title">Inviare a %1$s?</string>
+    <string name="editor_send">Invia</string>
+    <string name="editor_delete">Elimina</string>
+    <string name="editor_delete_title">Eliminare questo messaggio?</string>
+    <string name="editor_discard_title">Scartare le modifiche?</string>
+    <string name="editor_discard">Scarta</string>
+
+    <string name="icon_car">Auto</string>
+    <string name="icon_go">Partenza</string>
+    <string name="icon_late">Ritardo</string>
+    <string name="icon_home">Casa</string>
+    <string name="icon_flag">Arrivo</string>
+    <string name="icon_place">Posizione</string>
+    <string name="icon_work">Lavoro</string>
+    <string name="icon_heart">Cuore</string>
+    <string name="icon_phone">Telefono</string>
+    <string name="icon_shop">Spesa</string>
+    <string name="icon_ok">Ok</string>
+    <string name="icon_chat">Messaggio</string>
+
+    <!-- Invio, dal telefono e dall'auto -->
+    <string name="sent_to">Inviato a %1$s</string>
+    <string name="sent_pending">Niente rete: parte appena può</string>
+    <string name="sent_failed">Non inviato: %1$s</string>
+
+    <!-- Cronologia -->
+    <string name="history_title">Cronologia</string>
+    <string name="history_empty">Ancora nessun invio</string>
+    <string name="history_clear">Svuota</string>
+    <string name="history_clear_title">Svuotare la cronologia?</string>
+    <string name="history_sent">%1$s</string>
+    <string name="history_pending">%1$s · in attesa</string>
+    <string name="history_failed">%1$s · non inviato</string>
+    <string name="history_from_car">auto</string>
+    <string name="history_from_phone">telefono</string>
+
+    <!-- Impostazioni -->
     <string name="settings_title">Impostazioni</string>
+    <string name="settings_account">Account Telegram</string>
+    <string name="settings_log_out">Esci</string>
+    <string name="settings_log_out_title">Uscire da Telegram?</string>
+    <string name="settings_log_out_text">I tuoi messaggi restano qui.</string>
     <string name="settings_appearance">Aspetto</string>
     <string name="settings_theme_color">Colore del tema</string>
     <string name="settings_in_car">In auto</string>
-    <string name="settings_confirm">Chiedi conferma</string>
-    <string name="settings_confirm_off">Spento: parte al primo tocco</string>
-    <string name="settings_confirm_on">Acceso: parte al secondo tocco</string>
+    <string name="settings_confirm">Doppio tocco per inviare</string>
+    <string name="settings_history">Cronologia</string>
+    <plurals name="settings_history_count">
+        <item quantity="one">%1$d invio</item>
+        <item quantity="many">%1$d invii</item>
+        <item quantity="other">%1$d invii</item>
+    </plurals>
     <string name="settings_about">Informazioni</string>
     <string name="settings_version">Presto %1$s</string>
     <string name="settings_license">Software libero, GPL-3.0</string>
+    <string name="settings_source">Codice</string>
 
-    <string name="color_dynamic">Dinamico: preso dallo sfondo</string>
+    <string name="color_dynamic">Dinamico</string>
     <string name="color_blue">Blu</string>
     <string name="color_purple">Viola</string>
     <string name="color_pink">Rosa</string>
@@ -31,78 +91,67 @@
     <string name="color_teal">Verde acqua</string>
     <string name="color_gray">Grigio</string>
 
-    <string name="back">Indietro</string>
-    <string name="cancel">Annulla</string>
-
     <!-- Collegamento a Telegram -->
-    <string name="link_step">%1$d di %2$d</string>
     <string name="link_welcome_title">Messaggi dall\'auto, con un tocco</string>
-    <string name="link_welcome_text">Presto manda da Android Auto i tuoi messaggi Telegram già scritti, a nome tuo. Prima, collega il tuo account Telegram.</string>
-    <string name="link_start">Inizia</string>
+    <string name="link_welcome_text">Collega Telegram per iniziare.</string>
+    <string name="link_start">Collega Telegram</string>
     <string name="link_back">Indietro</string>
     <string name="link_continue">Continua</string>
-    <string name="link_finish">Fine</string>
-    <string name="link_custom_keys">Usa chiavi API personalizzate</string>
+    <string name="link_finish">Fatto</string>
+    <string name="link_custom_keys">Chiavi API personalizzate</string>
     <string name="link_change_number">Cambia numero</string>
     <string name="link_other_number">Usa un altro numero</string>
     <string name="link_retry">Riprova</string>
 
-    <string name="link_keys_title">Chiavi API di Telegram</string>
-    <string name="link_keys_text_needed">Questa versione di Presto non ha chiavi sue. Registra un\'app su my.telegram.org (API development tools) e scrivi qui il suo api_id e api_hash.</string>
-    <string name="link_keys_text">Usa un tuo api_id e api_hash, da my.telegram.org, al posto di quelli di Presto.</string>
+    <string name="link_keys_title">Chiavi API</string>
+    <string name="link_keys_text_needed">Questa versione non ne ha: prendi le tue su my.telegram.org.</string>
+    <string name="link_keys_text">Le tue, da my.telegram.org.</string>
     <string name="link_keys_id">api_id</string>
     <string name="link_keys_hash">api_hash</string>
-    <string name="link_keys_save">Salva le chiavi</string>
+    <string name="link_keys_save">Salva</string>
     <string name="link_keys_reset">Usa le chiavi di Presto</string>
 
-    <string name="link_phone_title">Il tuo numero di Telegram</string>
-    <string name="link_phone_text">Presto accede al tuo account come un\'app di Telegram: i messaggi partono a nome tuo. Riceverai un codice in Telegram.</string>
-    <string name="link_phone_label">Numero di telefono</string>
-    <string name="link_phone_send">Invia il codice</string>
-    <string name="link_privacy">Il numero e la sessione restano su questo telefono. Presto non ha server e non vede le tue chat.</string>
+    <string name="link_phone_title">Il tuo numero</string>
+    <string name="link_phone_send">Avanti</string>
 
     <string name="link_code_title">Scrivi il codice</string>
-    <string name="link_code_app">Telegram ha mandato un codice alla sua app, sugli altri dispositivi con %1$s.</string>
-    <string name="link_code_sms">Sta arrivando un codice via SMS al %1$s.</string>
-    <string name="link_code_call">Riceverai una chiamata al %1$s con il codice.</string>
-    <string name="link_code_other">Scrivi il codice che Telegram ha mandato per %1$s.</string>
-    <string name="link_code_label">Codice</string>
-    <string name="link_code_resend">Manda di nuovo il codice</string>
+    <string name="link_code_app">Guarda in Telegram sugli altri tuoi dispositivi.</string>
+    <string name="link_code_sms">Arriva via SMS al %1$s.</string>
+    <string name="link_code_call">Ti arriva una chiamata al %1$s.</string>
+    <string name="link_code_other">Inviato al %1$s.</string>
+    <string name="link_code_resend">Mandalo di nuovo</string>
 
     <string name="link_email_title">La tua email</string>
-    <string name="link_email_text">Telegram chiede un indirizzo email per proteggere l\'accesso. Ti manderà lì un codice.</string>
+    <string name="link_email_text">Telegram ne vuole una per questo account.</string>
     <string name="link_email_label">Email</string>
     <string name="link_email_code_title">Controlla l\'email</string>
-    <string name="link_email_code_text">Scrivi il codice mandato a %1$s.</string>
+    <string name="link_email_code_text">Codice inviato a %1$s.</string>
 
-    <string name="link_password_title">Password in due passaggi</string>
-    <string name="link_password_text">Il tuo account ha una password: scrivila per finire.</string>
+    <string name="link_password_title">La tua password di Telegram</string>
     <string name="link_password_label">Password</string>
-    <string name="link_password_hint">Suggerimento: %1$s</string>
 
-    <string name="link_unsupported_title">Impossibile collegare questo numero</string>
-    <string name="link_unsupported_no_account">Non c\'è un account Telegram con questo numero. Crealo prima nell\'app di Telegram, poi torna qui.</string>
-    <string name="link_unsupported_premium">Telegram chiede Premium per accedere a questo numero da una nuova app. Accedi con l\'app ufficiale, poi riprova.</string>
-    <string name="link_unsupported_other">Telegram chiede di confermare da un altro dispositivo, e Presto non può farlo.</string>
+    <string name="link_unsupported_title">Questo numero non si può collegare</string>
+    <string name="link_unsupported_no_account">Nessun account Telegram con questo numero.</string>
+    <string name="link_unsupported_premium">Telegram vuole Premium per accedere da qui. Accedi una volta con l\'app ufficiale, poi riprova.</string>
+    <string name="link_unsupported_other">Telegram vuole una conferma da un altro dispositivo.</string>
 
     <string name="link_failed_title">Telegram non è partito</string>
-    <string name="link_failed_text">TDLib dice: %1$s</string>
+    <string name="link_failed_text">%1$s</string>
 
-    <string name="link_error_flood">Troppi tentativi: aspetta %1$d min e riprova.</string>
-    <string name="link_error_phone">Il numero non sembra giusto: controlla anche il prefisso.</string>
+    <string name="link_error_flood">Troppi tentativi: aspetta %1$d min.</string>
+    <string name="link_error_phone">Controlla il numero e il prefisso.</string>
     <string name="link_error_banned">Telegram ha bloccato questo numero.</string>
     <string name="link_error_code">Codice sbagliato.</string>
-    <string name="link_error_code_expired">Il codice è scaduto: chiedine uno nuovo.</string>
+    <string name="link_error_code_expired">Codice scaduto: chiedine uno nuovo.</string>
     <string name="link_error_password">Password sbagliata.</string>
-    <string name="link_error_email">L\'email o il codice non sono giusti.</string>
-    <string name="link_error_keys">Telegram ha rifiutato le chiavi API: controllale, o usane di personalizzate.</string>
-    <string name="link_error_other">Telegram dice: %1$s</string>
+    <string name="link_error_email">Email o codice sbagliati.</string>
+    <string name="link_error_keys">Telegram ha rifiutato le chiavi API.</string>
+    <string name="link_error_other">%1$s</string>
 
     <!-- Chat -->
     <string name="picker_title">Scegli una chat</string>
     <string name="picker_search">Cerca</string>
-    <string name="picker_none">Nessuna chat con questo nome.</string>
-    <string name="picker_picked">%1$s: l\'editor dei messaggi arriva nella prossima fase</string>
+    <string name="picker_none">Nessuna chat con questo nome</string>
     <string name="chat_saved_messages">Messaggi salvati</string>
     <string name="chat_deleted">Account eliminato</string>
     <string name="chat_private">Chat privata</string>
@@ -110,11 +159,8 @@
     <string name="chat_channel">Canale</string>
     <string name="chat_secret">Chat segreta</string>
 
-    <string name="settings_account">Account Telegram</string>
-    <string name="settings_log_out">Esci</string>
-    <string name="settings_log_out_title">Uscire da Telegram?</string>
-    <string name="settings_log_out_text">Presto dimentica questa sessione. I messaggi rapidi restano, ma non partono finché non ricolleghi Telegram.</string>
-
-    <string name="car_title">Presto</string>
-    <string name="car_not_ready">Apri Presto sul telefono, da fermo, per collegare Telegram e scrivere i messaggi.</string>
+    <!-- Android Auto -->
+    <string name="car_not_linked">Collega Telegram da Presto sul telefono</string>
+    <string name="car_empty">Aggiungi i messaggi da Presto sul telefono</string>
+    <string name="car_tap_again">Tocca di nuovo per inviare</string>
 </resources>

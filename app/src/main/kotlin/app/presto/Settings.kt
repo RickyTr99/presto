@@ -5,7 +5,7 @@ import androidx.core.content.edit
 
 /**
  * The app's settings, small and read at start (the theme must be known before the first frame),
- * so plain SharedPreferences. The quick messages get their own store in phase 3.
+ * so plain SharedPreferences. The quick messages have their own file ([app.presto.messages.Messages]).
  */
 data class Settings(
     /** "dynamic" or a palette of [app.presto.ui.theme.FixedPalettes]; empty = the default. */

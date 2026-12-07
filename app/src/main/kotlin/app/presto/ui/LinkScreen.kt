@@ -125,7 +125,7 @@ private fun StepPage(
     dot: Int?,
     icon: ImageVector,
     title: String,
-    text: String,
+    text: String?,
     primary: String,
     onPrimary: () -> Unit,
     primaryEnabled: Boolean = true,
@@ -140,8 +140,6 @@ private fun StepPage(
         if (dot != null) {
             Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 StepDots(dot, STEPS)
-                Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.link_step, dot + 1, STEPS), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -154,8 +152,10 @@ private fun StepPage(
             }
             Spacer(Modifier.height(24.dp))
             Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 34.sp)
-            Spacer(Modifier.height(12.dp))
-            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 22.sp)
+            if (text != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 22.sp)
+            }
             Spacer(Modifier.height(32.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
             if (error != null) {
@@ -273,7 +273,7 @@ private fun PhoneStep(onSent: () -> Unit, onKeys: () -> Unit, onBack: (() -> Uni
         dot = 1,
         icon = Icons.Phone,
         title = stringResource(R.string.link_phone_title),
-        text = stringResource(R.string.link_phone_text),
+        text = null,
         primary = stringResource(R.string.link_phone_send),
         onPrimary = send,
         primaryEnabled = ready,
@@ -284,7 +284,6 @@ private fun PhoneStep(onSent: () -> Unit, onKeys: () -> Unit, onBack: (() -> Uni
             if (onBack != null) add(stringResource(R.string.link_back) to onBack)
         },
     ) {
-        FieldLabel(stringResource(R.string.link_phone_label))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PrestoTextField(
                 prefix,
@@ -301,14 +300,6 @@ private fun PhoneStep(onSent: () -> Unit, onKeys: () -> Unit, onBack: (() -> Uni
                 onAction = { if (ready) send() },
                 autoFocus = true,
             )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Icon(Icons.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-            Text(stringResource(R.string.link_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 20.sp)
         }
     }
 }
@@ -340,7 +331,6 @@ private fun CodeStep(state: State.WaitCode, onChangeNumber: () -> Unit) {
             add(stringResource(R.string.link_change_number) to onChangeNumber)
         },
     ) {
-        FieldLabel(stringResource(R.string.link_code_label))
         PrestoTextField(
             code,
             { code = it.trim().take(12) },
@@ -369,8 +359,7 @@ private fun EmailStep(onChangeNumber: () -> Unit) {
         error = request.error?.let { linkError(it) },
         secondary = listOf(stringResource(R.string.link_change_number) to onChangeNumber),
     ) {
-        FieldLabel(stringResource(R.string.link_email_label))
-        PrestoTextField(email, { email = it }, Modifier.fillMaxWidth(), keyboardType = KeyboardType.Email, onAction = { if ('@' in email) send() }, autoFocus = true)
+        PrestoTextField(email, { email = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.link_email_label), keyboardType = KeyboardType.Email, onAction = { if ('@' in email) send() }, autoFocus = true)
     }
 }
 
@@ -391,7 +380,6 @@ private fun EmailCodeStep(pattern: String, onChangeNumber: () -> Unit) {
         error = request.error?.let { linkError(it) },
         secondary = listOf(stringResource(R.string.link_change_number) to onChangeNumber),
     ) {
-        FieldLabel(stringResource(R.string.link_code_label))
         PrestoTextField(code, { code = it.trim().take(12) }, Modifier.fillMaxWidth(), keyboardType = KeyboardType.Number, onAction = { if (code.isNotBlank()) check() }, autoFocus = true)
     }
 }
@@ -405,7 +393,7 @@ private fun PasswordStep(hint: String, onChangeNumber: () -> Unit) {
         dot = 3,
         icon = Icons.Lock,
         title = stringResource(R.string.link_password_title),
-        text = stringResource(R.string.link_password_text),
+        text = null,
         primary = stringResource(R.string.link_finish),
         onPrimary = check,
         primaryEnabled = password.isNotEmpty(),
@@ -413,12 +401,11 @@ private fun PasswordStep(hint: String, onChangeNumber: () -> Unit) {
         error = request.error?.let { linkError(it) },
         secondary = listOf(stringResource(R.string.link_change_number) to onChangeNumber),
     ) {
-        FieldLabel(stringResource(R.string.link_password_label))
         PrestoTextField(
             password,
             { password = it },
             Modifier.fillMaxWidth(),
-            placeholder = hint.takeIf { it.isNotBlank() }?.let { stringResource(R.string.link_password_hint, it) },
+            placeholder = hint.takeIf { it.isNotBlank() } ?: stringResource(R.string.link_password_label),
             keyboardType = KeyboardType.Password,
             onAction = { if (password.isNotEmpty()) check() },
             password = true,

@@ -35,6 +35,8 @@ import dev.g000sha256.tdl.dto.ChatTypePrivate
 import dev.g000sha256.tdl.dto.ChatTypeSecret
 import dev.g000sha256.tdl.dto.ChatTypeSupergroup
 import dev.g000sha256.tdl.dto.EmailAddressAuthenticationCode
+import dev.g000sha256.tdl.dto.FormattedText
+import dev.g000sha256.tdl.dto.InputMessageText
 import dev.g000sha256.tdl.dto.File as TdFile
 import dev.g000sha256.tdl.dto.Update
 import dev.g000sha256.tdl.dto.UpdateAuthorizationState
@@ -43,9 +45,12 @@ import dev.g000sha256.tdl.dto.UpdateChatLastMessage
 import dev.g000sha256.tdl.dto.UpdateChatPhoto
 import dev.g000sha256.tdl.dto.UpdateChatPosition
 import dev.g000sha256.tdl.dto.UpdateChatTitle
+import dev.g000sha256.tdl.dto.UpdateMessageSendFailed
+import dev.g000sha256.tdl.dto.UpdateMessageSendSucceeded
 import dev.g000sha256.tdl.dto.UpdateNewChat
 import dev.g000sha256.tdl.dto.UpdateUser
 import dev.g000sha256.tdl.dto.User
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -55,8 +60,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -114,8 +121,8 @@ object Telegram {
     private lateinit var appContext: Context
 
     // One thread for the state: updates and their bookkeeping never race.
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+    private val thread = Dispatchers.Default.limitedParallelism(1)
+    private val scope = CoroutineScope(SupervisorJob() + thread)
 
     private var client: TdlClient? = null
     private var updatesJob: Job? = null
@@ -172,6 +179,8 @@ object Telegram {
             }
             is UpdateChatLastMessage -> editChat(update.chatId) { it.copy(order = mainOrder(update.positions)) }
             is UpdateChatDraftMessage -> editChat(update.chatId) { it.copy(order = mainOrder(update.positions)) }
+            is UpdateMessageSendSucceeded -> sendFinished(update.oldMessageId, SendResult.Sent)
+            is UpdateMessageSendFailed -> sendFinished(update.oldMessageId, SendResult.Failed(update.error.message))
             is UpdateUser -> if (update.user.id == _account.value?.id) _account.value = update.user.toAccount()
             else -> {}
         }
@@ -297,6 +306,60 @@ object Telegram {
         chatsEmit = scope.launch {
             delay(150)
             _chats.value = chatMap.values.filter { it.order != 0L }.sortedByDescending { it.order }
+        }
+    }
+
+    // Sending.
+
+    sealed interface SendResult {
+        data object Sent : SendResult
+        /** Telegram has it, but not sent yet (no network): it goes when it can, while Presto runs. */
+        data object Pending : SendResult
+        data object NotLinked : SendResult
+        data class Failed(val message: String) : SendResult
+    }
+
+    // Messages being sent, by their temporary id; and the results that came before anyone waited.
+    private val sendWaiters = HashMap<Long, CompletableDeferred<SendResult>>()
+    private val sendResults = LinkedHashMap<Long, SendResult>()
+
+    private fun sendFinished(messageId: Long, result: SendResult) {
+        val waiter = sendWaiters.remove(messageId)
+        if (waiter != null) {
+            waiter.complete(result)
+        } else {
+            sendResults[messageId] = result
+            // TDLib also reports messages left pending by an earlier run: nobody waits for those.
+            while (sendResults.size > 50) sendResults.remove(sendResults.keys.first())
+        }
+    }
+
+    /** Sends [text] to [chatId] and waits for Telegram's servers to take it, at most [timeoutMs]. */
+    suspend fun sendText(chatId: Long, text: String, timeoutMs: Long = 20_000): SendResult {
+        // Android Auto may have just started the process: TDLib needs a moment to open its database.
+        val ready = withTimeoutOrNull(15_000) {
+            state.first { it != State.Starting && it != State.LoggingOut } == State.Ready
+        } ?: false
+        val client = client
+        if (!ready || client == null) return SendResult.NotLinked
+        // TDLib sends only to chats it has in memory.
+        (client.getChat(chatId = chatId) as? TdlResult.Failure)?.let { return SendResult.Failed(it.message) }
+        val sent = client.sendMessage(
+            chatId = chatId,
+            inputMessageContent = InputMessageText(text = FormattedText(text = text, entities = emptyArray()), linkPreviewOptions = null, clearDraft = false),
+        )
+        val message = when (sent) {
+            is TdlResult.Failure -> return SendResult.Failed(sent.message)
+            is TdlResult.Success -> sent.result
+        }
+        if (message.sendingState == null) return SendResult.Sent
+        val waiter = withContext(thread) {
+            sendResults.remove(message.id)?.let { return@withContext CompletableDeferred(it) }
+            CompletableDeferred<SendResult>().also { sendWaiters[message.id] = it }
+        }
+        return withTimeoutOrNull(timeoutMs) { waiter.await() } ?: run {
+            withContext(thread) { sendWaiters.remove(message.id) }
+            SendResult.Pending
         }
     }
 

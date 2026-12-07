@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,7 +87,6 @@ private suspend fun loadPhoto(photo: Telegram.Photo): ImageBitmap? {
 
 /**
  * The chats of Telegram's main list, with a search: the recipient of a quick message.
- * Phase 3 opens it from the editor.
  */
 @Composable
 fun ChatPicker(onPick: (Telegram.ChatInfo) -> Unit, onBack: () -> Unit) {
@@ -103,21 +101,7 @@ fun ChatPicker(onPick: (Telegram.ChatInfo) -> Unit, onBack: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Back, stringResource(R.string.back), tint = MaterialTheme.colorScheme.onSurface)
-            }
-            Text(
-                stringResource(R.string.picker_title),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
+        TopBar(stringResource(R.string.picker_title), onBack)
         PrestoTextField(
             query,
             { query = it },

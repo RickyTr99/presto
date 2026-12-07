@@ -1,7 +1,6 @@
 package app.presto.ui
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
@@ -60,12 +59,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.presto.BuildConfig
+import app.presto.messages.History
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import app.presto.R
 import app.presto.Settings
 import app.presto.ui.theme.FixedPalettes
 import app.presto.ui.theme.ThemeColor
 
-/** The phone's two tabs: the quick messages and the settings. */
+/** The phone's two tabs, the quick messages and the settings, and the pages they open. */
 @Composable
 fun HomeScreen() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -73,85 +75,30 @@ fun HomeScreen() {
         BarTab(stringResource(R.string.tab_messages), Icons.Messages, Icons.MessagesFilled),
         BarTab(stringResource(R.string.tab_settings), Icons.Settings, Icons.SettingsFilled),
     )
-    var picking by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
+    // The message open in the editor: 0 = a new one, null = none.
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var history by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (tab) {
-            0 -> MessagesPage(onNew = { picking = true })
-            else -> SettingsPage()
+            0 -> MessagesPage(onOpen = { editing = it }, onNew = { editing = 0L })
+            else -> SettingsPage(onHistory = { history = true })
         }
         BottomBar(
             tabs,
             tab,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 20.dp),
         ) { tab = it }
-        // Phase 2: the recipient picker on its own, to try it. Phase 3 puts the editor around it.
-        if (picking) {
-            ChatPicker(
-                onPick = { chat ->
-                    picking = false
-                    Toast.makeText(context, context.getString(R.string.picker_picked, chat.title), Toast.LENGTH_SHORT).show()
-                },
-                onBack = { picking = false },
-            )
-        }
+        editing?.let { id -> EditorScreen(id, onClose = { editing = null }) }
+        if (history) HistoryScreen(onBack = { history = false })
     }
 }
 
-// Room for the floating bar under a page's last row.
-private val BarSpace = 112.dp
+private const val SOURCE_URL = "https://github.com/RickyTr99/presto"
 
 @Composable
-private fun PageTitle(title: String, subtitle: String? = null) {
-    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 32.sp, fontWeight = FontWeight.Medium)
-        if (subtitle != null) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-    }
-}
-
-/** Phase 1: the page and its empty state. The list, its order and the editor come in phase 3. */
-@Composable
-private fun MessagesPage(onNew: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, end = 16.dp, top = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            PageTitle(stringResource(R.string.messages_title), stringResource(R.string.messages_subtitle))
-            Column(
-                Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
-                    Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Send, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.messages_empty_title),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(stringResource(R.string.messages_empty_text), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            }
-        }
-        ExtendedFloatingActionButton(
-            onClick = onNew,
-            icon = { Icon(Icons.Plus, null) },
-            text = { Text(stringResource(R.string.messages_new)) },
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(end = 20.dp, bottom = BarSpace),
-        )
-    }
-}
-
-@Composable
-private fun SettingsPage() {
+private fun SettingsPage(onHistory: () -> Unit) {
+    val history by History.list.collectAsStateWithLifecycle()
+    val uri = LocalUriHandler.current
     val context = LocalContext.current
     var settings by remember { mutableStateOf(Settings.load(context)) }
     fun update(new: Settings) {
@@ -198,11 +145,21 @@ private fun SettingsPage() {
         item {
             InfoRow(
                 stringResource(R.string.settings_confirm),
-                text = stringResource(if (settings.confirmInCar) R.string.settings_confirm_on else R.string.settings_confirm_off),
                 icon = Icons.Shield,
                 onClick = { update(settings.copy(confirmInCar = !settings.confirmInCar)) },
             ) {
                 Switch(checked = settings.confirmInCar, onCheckedChange = { update(settings.copy(confirmInCar = it)) })
+            }
+        }
+        item {
+            InfoRow(
+                stringResource(R.string.settings_history),
+                text = if (history.isEmpty()) stringResource(R.string.history_empty)
+                else pluralStringResource(R.plurals.settings_history_count, history.size, history.size),
+                icon = Icons.History,
+                onClick = onHistory,
+            ) {
+                Icon(Icons.Chevron, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
             }
         }
         item { Spacer(Modifier.height(10.dp)) }
@@ -213,7 +170,9 @@ private fun SettingsPage() {
                 stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 text = stringResource(R.string.settings_license),
                 icon = Icons.About,
-            )
+            ) {
+                TextButton(onClick = { uri.openUri(SOURCE_URL) }) { Text(stringResource(R.string.settings_source)) }
+            }
         }
     }
 }

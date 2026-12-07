@@ -1,0 +1,171 @@
+package app.presto.messages
+
+import android.content.Context
+import android.util.AtomicFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** A ready-made message: one tile in the car. */
+data class QuickMessage(
+    val id: Long,
+    val chatId: Long,
+    /** The chat's name when the message was saved: the car shows it even before Telegram's chats load. */
+    val chatTitle: String,
+    val text: String,
+    /** A short name for the car; empty = the text. */
+    val label: String,
+    val icon: QuickIcon,
+) {
+    val carLabel: String get() = label.ifBlank { text }
+}
+
+/** One send, from the car or from the phone. */
+data class SentEntry(
+    val time: Long,
+    val chatTitle: String,
+    val text: String,
+    val fromCar: Boolean,
+    val outcome: Outcome,
+    /** Telegram's error, when it failed. */
+    val error: String = "",
+) {
+    enum class Outcome { Sent, Pending, Failed }
+}
+
+/**
+ * A small JSON file in the app's private storage, loaded at start and rewritten on each change.
+ * Its writes go one after the other, in the order of the changes.
+ */
+private class JsonStore<T>(context: Context, name: String, private val read: (JSONObject) -> T, private val write: (T) -> JSONObject) {
+    private val file = AtomicFile(File(context.filesDir, name))
+    private val mutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun load(): List<T> = runCatching {
+        val array = JSONArray(String(file.readFully()))
+        List(array.length()) { read(array.getJSONObject(it)) }
+    }.getOrDefault(emptyList())
+
+    fun save(items: List<T>) {
+        scope.launch {
+            mutex.withLock {
+                val text = JSONArray().apply { items.forEach { put(write(it)) } }.toString()
+                val out = file.startWrite()
+                runCatching { out.write(text.toByteArray()) }
+                    .onSuccess { file.finishWrite(out) }
+                    .onFailure { file.failWrite(out) }
+            }
+        }
+    }
+}
+
+/** The quick messages, in the car's order. Loaded with the process (see [app.presto.PrestoApp]). */
+object Messages {
+    private lateinit var store: JsonStore<QuickMessage>
+    private val _list = MutableStateFlow<List<QuickMessage>>(emptyList())
+    val list: StateFlow<List<QuickMessage>> = _list.asStateFlow()
+
+    fun start(context: Context) {
+        if (::store.isInitialized) return
+        store = JsonStore(
+            context.applicationContext,
+            "messages.json",
+            read = {
+                QuickMessage(
+                    id = it.getLong("id"),
+                    chatId = it.getLong("chatId"),
+                    chatTitle = it.optString("chatTitle"),
+                    text = it.optString("text"),
+                    label = it.optString("label"),
+                    icon = QuickIcon.of(it.optString("icon")),
+                )
+            },
+            write = {
+                JSONObject().put("id", it.id).put("chatId", it.chatId).put("chatTitle", it.chatTitle)
+                    .put("text", it.text).put("label", it.label).put("icon", it.icon.name)
+            },
+        )
+        _list.value = store.load()
+    }
+
+    fun get(id: Long): QuickMessage? = _list.value.firstOrNull { it.id == id }
+
+    /** Adds [message] at the end, or replaces the one with its id. Returns the saved one. */
+    fun save(message: QuickMessage): QuickMessage {
+        var saved = message
+        change { list ->
+            if (list.any { it.id == message.id }) {
+                list.map { if (it.id == message.id) message else it }
+            } else {
+                saved = message.copy(id = (list.maxOfOrNull { it.id } ?: 0) + 1)
+                list + saved
+            }
+        }
+        return saved
+    }
+
+    fun delete(id: Long) = change { list -> list.filter { it.id != id } }
+
+    /** Puts the messages in the order of [ids] (the ones missing from it stay at the end). */
+    fun reorder(ids: List<Long>) = change { list ->
+        val byId = list.associateBy { it.id }
+        ids.mapNotNull { byId[it] } + list.filter { it.id !in ids }
+    }
+
+    private inline fun change(crossinline edit: (List<QuickMessage>) -> List<QuickMessage>) {
+        _list.update { edit(it) }
+        store.save(_list.value)
+    }
+}
+
+/** The last [MAX] sends, newest first. */
+object History {
+    private const val MAX = 50
+    private lateinit var store: JsonStore<SentEntry>
+    private val _list = MutableStateFlow<List<SentEntry>>(emptyList())
+    val list: StateFlow<List<SentEntry>> = _list.asStateFlow()
+
+    fun start(context: Context) {
+        if (::store.isInitialized) return
+        store = JsonStore(
+            context.applicationContext,
+            "history.json",
+            read = {
+                SentEntry(
+                    time = it.getLong("time"),
+                    chatTitle = it.optString("chatTitle"),
+                    text = it.optString("text"),
+                    fromCar = it.optBoolean("fromCar"),
+                    outcome = runCatching { SentEntry.Outcome.valueOf(it.optString("outcome")) }.getOrDefault(SentEntry.Outcome.Sent),
+                    error = it.optString("error"),
+                )
+            },
+            write = {
+                JSONObject().put("time", it.time).put("chatTitle", it.chatTitle).put("text", it.text)
+                    .put("fromCar", it.fromCar).put("outcome", it.outcome.name).put("error", it.error)
+            },
+        )
+        _list.value = store.load()
+    }
+
+    fun add(entry: SentEntry) {
+        _list.update { (listOf(entry) + it).take(MAX) }
+        store.save(_list.value)
+    }
+
+    fun clear() {
+        _list.value = emptyList()
+        store.save(emptyList())
+    }
+}

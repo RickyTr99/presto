@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import app.presto.messages.QuickIcon
 
 /** The app's line icons (24 dp grid, 1.9 dp strokes, as in DroidNux), tinted by Icon(). */
 object Icons {
@@ -33,6 +34,19 @@ object Icons {
     val Mail = stroke("M5 5.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z", "M3.5 7l8.5 6 8.5-6")
     val Code = stroke("M4 5h16v11H9l-5 4z", "M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01")
     val Warning = stroke("M12 3.5l9 16H3z", "M12 10v4M12 17v.01")
+
+    // Messages.
+    val Drag = stroke("M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01", width = 3.4f)
+    val Trash = stroke("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13")
+    val Chevron = stroke("M9 6l6 6-6 6", width = 2f)
+    val History = stroke("M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2")
+    val Done = stroke("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M8 12.5l2.6 2.5L16 9.5")
+    val Clock = stroke("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 7v5l3 2")
+
+    private val quick = QuickIcon.entries.associateWith { stroke(it.path) }
+
+    /** A quick message's icon, as the car shows it. */
+    fun of(icon: QuickIcon): ImageVector = quick.getValue(icon)
 
     val Search = stroke("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "M20 20l-4-4")
     val Back = stroke("M19 12H5M11 6l-6 6 6 6", width = 2f)
