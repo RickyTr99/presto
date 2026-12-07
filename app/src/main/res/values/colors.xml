@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The blue palette's background and accent (ui/theme/Palettes.kt). -->
+    <color name="background">#FF121316</color>
+    <color name="icon_background">#FF284777</color>
+    <color name="icon_foreground">#FFD7E3FF</color>
+</resources>

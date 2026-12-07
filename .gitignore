@@ -1,0 +1,26 @@
+# Gradle / Android Studio
+.gradle/
+build/
+.kotlin/
+.cxx/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+
+# Secrets: Telegram keys, signing, TDLib sessions. Never in the repo.
+signing.properties
+*.keystore
+*.jks
+*.tdlib/
+td_db/
+tdlib/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Release
+dist/

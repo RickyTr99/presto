@@ -1,0 +1,56 @@
+package app.presto.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.dp
+
+/** The app's line icons (24 dp grid, 1.9 dp strokes, as in DroidNux), tinted by Icon(). */
+object Icons {
+    private const val CHAT = "M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16.9A2.5 2.5 0 0 1 4 14.5z"
+    private const val SETTINGS_KNOB_1 = "M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
+    private const val SETTINGS_KNOB_2 = "M8 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
+    private const val SETTINGS_LINES = "M4 7h10M18 7h2M4 17h4M12 17h8"
+
+    val Messages = stroke(CHAT)
+    val MessagesFilled = solid(CHAT)
+    val Settings = stroke(SETTINGS_LINES, SETTINGS_KNOB_1, SETTINGS_KNOB_2)
+    val SettingsFilled = solid(SETTINGS_KNOB_1, SETTINGS_KNOB_2, lines = SETTINGS_LINES)
+
+    val Plus = stroke("M12 5v14M5 12h14", width = 2.2f)
+    val Send = stroke("M21 3L10 14M21 3l-7 18-4-7-7-4z")
+    val Shield = stroke("M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z", "M8.5 12l2.5 2.5 4.5-5")
+    val Palette = stroke("M12 3a9 9 0 0 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z", "M7.5 11.5h.01M10 7.5h.01M15 7.5h.01")
+    val About = stroke("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 11v5M12 8v.01")
+
+    private fun stroke(vararg paths: String, width: Float = 1.9f): ImageVector =
+        ImageVector.Builder(paths.first().take(8), 24.dp, 24.dp, 24f, 24f).apply {
+            for (path in paths) {
+                addPath(
+                    PathParser().parsePathString(path).toNodes(),
+                    stroke = SolidColor(Color.White),
+                    strokeLineWidth = width,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }.build()
+
+    /** [shapes] filled and outlined, [lines] only outlined: the selected tab's icons. */
+    private fun solid(vararg shapes: String, lines: String? = null): ImageVector =
+        ImageVector.Builder(shapes.first().take(8) + "-filled", 24.dp, 24.dp, 24f, 24f).apply {
+            for (path in shapes.toList() + listOfNotNull(lines)) {
+                addPath(
+                    PathParser().parsePathString(path).toNodes(),
+                    fill = if (path == lines) null else SolidColor(Color.White),
+                    stroke = SolidColor(Color.White),
+                    strokeLineWidth = 1.9f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }.build()
+}

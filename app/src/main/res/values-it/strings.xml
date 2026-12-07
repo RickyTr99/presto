@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_messages">Messaggi</string>
+    <string name="tab_settings">Impostazioni</string>
+
+    <string name="messages_title">Messaggi</string>
+    <string name="messages_subtitle">Un tocco in auto, e partono.</string>
+    <string name="messages_empty_title">Ancora nessun messaggio</string>
+    <string name="messages_empty_text">Scrivi i messaggi da mandare dall\'auto e scegli a chi.</string>
+    <string name="messages_new">Nuovo</string>
+
+    <string name="settings_title">Impostazioni</string>
+    <string name="settings_appearance">Aspetto</string>
+    <string name="settings_theme_color">Colore del tema</string>
+    <string name="settings_in_car">In auto</string>
+    <string name="settings_confirm">Chiedi conferma</string>
+    <string name="settings_confirm_off">Spento: parte al primo tocco</string>
+    <string name="settings_confirm_on">Acceso: parte al secondo tocco</string>
+    <string name="settings_about">Informazioni</string>
+    <string name="settings_version">Presto %1$s</string>
+    <string name="settings_license">Software libero, GPL-3.0</string>
+
+    <string name="color_dynamic">Dinamico: preso dallo sfondo</string>
+    <string name="color_blue">Blu</string>
+    <string name="color_purple">Viola</string>
+    <string name="color_pink">Rosa</string>
+    <string name="color_red">Rosso</string>
+    <string name="color_orange">Arancione</string>
+    <string name="color_yellow">Giallo</string>
+    <string name="color_green">Verde</string>
+    <string name="color_teal">Verde acqua</string>
+    <string name="color_gray">Grigio</string>
+
+    <string name="car_title">Presto</string>
+    <string name="car_not_ready">Apri Presto sul telefono, da fermo, per collegare Telegram e scrivere i messaggi.</string>
+</resources>
