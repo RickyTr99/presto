@@ -38,6 +38,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import kotlin.math.hypot
 
 // DroidNux's (MoonVibe's) shapes: rows 12 dp, cards 20 dp, dialogs 28 dp.
@@ -156,4 +168,45 @@ fun BottomBar(tabs: List<BarTab>, current: Int, modifier: Modifier = Modifier, o
             }
         }
     }
+}
+
+/** A field's label: like [SectionHeader], over the field. */
+@Composable
+fun FieldLabel(text: String, modifier: Modifier = Modifier) = SectionHeader(text, modifier)
+
+/** A text field as in the mockups: filled like a row, outlined in the accent color while typing. */
+@Composable
+fun PrestoTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Done,
+    onAction: () -> Unit = {},
+    password: Boolean = false,
+    autoFocus: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val focus = remember { FocusRequester() }
+    if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.heightIn(min = 56.dp).focusRequester(focus),
+        textStyle = TextStyle(fontSize = 17.sp),
+        placeholder = placeholder?.let { { Text(it, fontSize = 17.sp) } },
+        leadingIcon = leading,
+        singleLine = true,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction, autoCorrectEnabled = false),
+        keyboardActions = KeyboardActions(onAny = { onAction() }),
+        shape = RowShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = Color.Transparent,
+        ),
+    )
 }

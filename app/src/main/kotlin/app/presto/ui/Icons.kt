@@ -26,6 +26,17 @@ object Icons {
     val Palette = stroke("M12 3a9 9 0 0 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z", "M7.5 11.5h.01M10 7.5h.01M15 7.5h.01")
     val About = stroke("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 11v5M12 8v.01")
 
+    // The link to Telegram.
+    val Phone = stroke("M9 2.5h6a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5H9A2.5 2.5 0 0 1 6.5 19V5A2.5 2.5 0 0 1 9 2.5z", "M10.5 18.5h3")
+    val Lock = stroke("M7 10.5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z", "M8 10.5V7.5a4 4 0 0 1 8 0v3")
+    val Key = stroke("M3.5 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M11.5 12h9M17.5 12v3M20.5 12v2.5")
+    val Mail = stroke("M5 5.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z", "M3.5 7l8.5 6 8.5-6")
+    val Code = stroke("M4 5h16v11H9l-5 4z", "M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01")
+    val Warning = stroke("M12 3.5l9 16H3z", "M12 10v4M12 17v.01")
+
+    val Search = stroke("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "M20 20l-4-4")
+    val Back = stroke("M19 12H5M11 6l-6 6 6 6", width = 2f)
+
     private fun stroke(vararg paths: String, width: Float = 1.9f): ImageVector =
         ImageVector.Builder(paths.first().take(8), 24.dp, 24.dp, 24f, 24f).apply {
             for (path in paths) {

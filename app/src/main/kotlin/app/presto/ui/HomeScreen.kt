@@ -1,6 +1,16 @@
 package app.presto.ui
 
 import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.presto.telegram.Telegram
+import kotlinx.coroutines.launch
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,9 +73,11 @@ fun HomeScreen() {
         BarTab(stringResource(R.string.tab_messages), Icons.Messages, Icons.MessagesFilled),
         BarTab(stringResource(R.string.tab_settings), Icons.Settings, Icons.SettingsFilled),
     )
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (tab) {
-            0 -> MessagesPage()
+            0 -> MessagesPage(onNew = { picking = true })
             else -> SettingsPage()
         }
         BottomBar(
@@ -73,6 +85,16 @@ fun HomeScreen() {
             tab,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 20.dp),
         ) { tab = it }
+        // Phase 2: the recipient picker on its own, to try it. Phase 3 puts the editor around it.
+        if (picking) {
+            ChatPicker(
+                onPick = { chat ->
+                    picking = false
+                    Toast.makeText(context, context.getString(R.string.picker_picked, chat.title), Toast.LENGTH_SHORT).show()
+                },
+                onBack = { picking = false },
+            )
+        }
     }
 }
 
@@ -89,7 +111,7 @@ private fun PageTitle(title: String, subtitle: String? = null) {
 
 /** Phase 1: the page and its empty state. The list, its order and the editor come in phase 3. */
 @Composable
-private fun MessagesPage() {
+private fun MessagesPage(onNew: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 16.dp, end = 16.dp, top = 24.dp),
@@ -117,7 +139,7 @@ private fun MessagesPage() {
             }
         }
         ExtendedFloatingActionButton(
-            onClick = { /* The editor, phase 3. */ },
+            onClick = onNew,
             icon = { Icon(Icons.Plus, null) },
             text = { Text(stringResource(R.string.messages_new)) },
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -143,6 +165,10 @@ private fun SettingsPage() {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { PageTitle(stringResource(R.string.settings_title)) }
+        item { Spacer(Modifier.height(10.dp)) }
+
+        item { SectionHeader(stringResource(R.string.settings_account)) }
+        item { AccountRow() }
         item { Spacer(Modifier.height(10.dp)) }
 
         item { SectionHeader(stringResource(R.string.settings_appearance)) }
@@ -241,4 +267,58 @@ private fun colorName(color: String): Int = when (color) {
     "teal" -> R.string.color_teal
     "gray" -> R.string.color_gray
     else -> R.string.color_blue
+}
+
+/** The linked Telegram account: photo, name, number (mostly hidden) and the way out. */
+@Composable
+private fun AccountRow() {
+    val account by Telegram.account.collectAsStateWithLifecycle()
+    var confirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val name = account?.name ?: ""
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        ChatAvatar(name, account?.photo, account?.id ?: 0)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                name.ifEmpty { "…" },
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            account?.phone?.takeIf { it.isNotEmpty() }?.let {
+                Text(maskedPhone(it), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            }
+        }
+        OutlinedButton(onClick = { confirm = true }, enabled = !busy) { Text(stringResource(R.string.settings_log_out)) }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.settings_log_out_title)) },
+            text = { Text(stringResource(R.string.settings_log_out_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    busy = true
+                    scope.launch { Telegram.logOut() }
+                }) { Text(stringResource(R.string.settings_log_out)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** "+39 ••• ••• 4567": enough to recognize the number, not to read it over a shoulder. */
+private fun maskedPhone(phone: String): String {
+    val digits = phone.filter(Char::isDigit)
+    if (digits.length < 7) return "+$digits"
+    return "+${digits.take(2)} ••• ••• ${digits.takeLast(4)}"
 }

@@ -33,6 +33,90 @@
     <string name="color_teal">Teal</string>
     <string name="color_gray">Gray</string>
 
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Linking Telegram -->
+    <string name="link_step">%1$d of %2$d</string>
+    <string name="link_welcome_title">Messages from the car, in one tap</string>
+    <string name="link_welcome_text">Presto sends your ready-made Telegram messages from Android Auto, in your name. First, link your Telegram account.</string>
+    <string name="link_start">Start</string>
+    <string name="link_back">Back</string>
+    <string name="link_continue">Continue</string>
+    <string name="link_finish">Finish</string>
+    <string name="link_custom_keys">Use custom API keys</string>
+    <string name="link_change_number">Change number</string>
+    <string name="link_other_number">Use another number</string>
+    <string name="link_retry">Try again</string>
+
+    <string name="link_keys_title">Telegram API keys</string>
+    <string name="link_keys_text_needed">This build of Presto has no keys of its own. Register an app on my.telegram.org (API development tools) and type its api_id and api_hash.</string>
+    <string name="link_keys_text">Use your own api_id and api_hash, from my.telegram.org, instead of Presto\'s.</string>
+    <string name="link_keys_id">api_id</string>
+    <string name="link_keys_hash">api_hash</string>
+    <string name="link_keys_save">Save the keys</string>
+    <string name="link_keys_reset">Use Presto\'s keys</string>
+
+    <string name="link_phone_title">Your Telegram number</string>
+    <string name="link_phone_text">Presto signs in to your account like a Telegram app: the messages go out in your name. You\'ll get a code in Telegram.</string>
+    <string name="link_phone_label">Phone number</string>
+    <string name="link_phone_send">Send the code</string>
+    <string name="link_privacy">The number and the session stay on this phone. Presto has no server and doesn\'t see your chats.</string>
+
+    <string name="link_code_title">Enter the code</string>
+    <string name="link_code_app">Telegram sent a code to its app, on your other devices with %1$s.</string>
+    <string name="link_code_sms">A code is on its way by SMS to %1$s.</string>
+    <string name="link_code_call">You\'ll get a call to %1$s with the code.</string>
+    <string name="link_code_other">Enter the code Telegram sent for %1$s.</string>
+    <string name="link_code_label">Code</string>
+    <string name="link_code_resend">Send the code again</string>
+
+    <string name="link_email_title">Your email</string>
+    <string name="link_email_text">Telegram asks for an email address to protect your login. It will send a code there.</string>
+    <string name="link_email_label">Email</string>
+    <string name="link_email_code_title">Check your email</string>
+    <string name="link_email_code_text">Enter the code sent to %1$s.</string>
+
+    <string name="link_password_title">Two-step password</string>
+    <string name="link_password_text">Your account has a password: type it to finish.</string>
+    <string name="link_password_label">Password</string>
+    <string name="link_password_hint">Hint: %1$s</string>
+
+    <string name="link_unsupported_title">Can\'t link this number</string>
+    <string name="link_unsupported_no_account">There is no Telegram account with this number. Create it in the Telegram app first, then come back.</string>
+    <string name="link_unsupported_premium">Telegram asks for Premium to sign in to this number from a new app. Sign in with the official app, then try again.</string>
+    <string name="link_unsupported_other">Telegram asks to confirm on another device, which Presto can\'t do.</string>
+
+    <string name="link_failed_title">Telegram didn\'t start</string>
+    <string name="link_failed_text">TDLib says: %1$s</string>
+
+    <string name="link_error_flood">Too many tries: wait %1$d min and try again.</string>
+    <string name="link_error_phone">This number doesn\'t look right: check the prefix too.</string>
+    <string name="link_error_banned">Telegram has banned this number.</string>
+    <string name="link_error_code">Wrong code.</string>
+    <string name="link_error_code_expired">The code has expired: ask for a new one.</string>
+    <string name="link_error_password">Wrong password.</string>
+    <string name="link_error_email">This email or code isn\'t right.</string>
+    <string name="link_error_keys">Telegram refused the API keys: check them, or use custom ones.</string>
+    <string name="link_error_other">Telegram says: %1$s</string>
+
+    <!-- Chats -->
+    <string name="picker_title">Choose a chat</string>
+    <string name="picker_search">Search</string>
+    <string name="picker_none">No chat with this name.</string>
+    <string name="picker_picked">%1$s: the message editor comes next</string>
+    <string name="chat_saved_messages">Saved Messages</string>
+    <string name="chat_deleted">Deleted account</string>
+    <string name="chat_private">Private chat</string>
+    <string name="chat_group">Group</string>
+    <string name="chat_channel">Channel</string>
+    <string name="chat_secret">Secret chat</string>
+
+    <string name="settings_account">Telegram account</string>
+    <string name="settings_log_out">Log out</string>
+    <string name="settings_log_out_title">Log out of Telegram?</string>
+    <string name="settings_log_out_text">Presto forgets this session. Your quick messages stay, but they can\'t be sent until you link Telegram again.</string>
+
     <string name="car_title">Presto</string>
     <string name="car_not_ready">Open Presto on your phone, when parked, to link Telegram and write your messages.</string>
 </resources>
