@@ -48,6 +48,17 @@ object Icons {
     /** A quick message's icon, as the car shows it. */
     fun of(icon: QuickIcon): ImageVector = quick.getValue(icon)
 
+    // Chats.
+    private const val CHATS_FRONT = "M2.5 5A2.5 2.5 0 0 1 5 2.5h9A2.5 2.5 0 0 1 16.5 5v6A2.5 2.5 0 0 1 14 13.5H8l-3.4 2.8c-.4.3-1.1.1-1.1-.5v-2.6A2.5 2.5 0 0 1 2.5 11z"
+    private const val CHATS_BACK = "M19.5 9.2a2.5 2.5 0 0 1 2 2.4v5.1a2.5 2.5 0 0 1-1 2v2.1c0 .6-.7.9-1.1.5L16.6 19H11a2.5 2.5 0 0 1-2.4-1.9"
+    private const val STAR = "M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"
+    val Chats = stroke(CHATS_FRONT, CHATS_BACK)
+    val ChatsFilled = solid(CHATS_FRONT, lines = CHATS_BACK)
+    val Star = stroke(STAR)
+    val StarFilled = solid(STAR)
+    val Mic = stroke("M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z", "M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21")
+    val People = stroke("M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7z", "M2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.2a6.5 6.5 0 0 1 3 5.8")
+
     val Search = stroke("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "M20 20l-4-4")
     val Back = stroke("M19 12H5M11 6l-6 6 6 6", width = 2f)
 

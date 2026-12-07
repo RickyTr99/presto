@@ -163,4 +163,47 @@
     <string name="car_not_linked">Collega Telegram da Presto sul telefono</string>
     <string name="car_empty">Aggiungi i messaggi da Presto sul telefono</string>
     <string name="car_tap_again">Tocca di nuovo per inviare</string>
+
+    <!-- Chat -->
+    <string name="tab_chats">Chat</string>
+    <string name="chats_title">Chat</string>
+    <string name="chats_favorites">Preferiti</string>
+    <string name="chats_all">Tutte</string>
+    <string name="chats_recent">Recenti</string>
+    <string name="chats_none">Nessuna chat</string>
+    <string name="chat_add_favorite">Aggiungi ai preferiti</string>
+    <string name="chat_remove_favorite">Togli dai preferiti</string>
+    <string name="chat_preview_you">Tu: %1$s</string>
+    <string name="chat_preview_sender">%1$s: %2$s</string>
+    <string name="conversation_hint">Messaggio</string>
+    <string name="conversation_send">Invia</string>
+    <string name="conversation_dictate">Detta</string>
+    <string name="conversation_empty">Nessun messaggio</string>
+
+    <string name="content_photo">Foto</string>
+    <string name="content_video">Video</string>
+    <string name="content_voice">Messaggio vocale</string>
+    <string name="content_video_note">Videomessaggio</string>
+    <string name="content_sticker">Sticker</string>
+    <string name="content_gif">GIF</string>
+    <string name="content_file">File</string>
+    <string name="content_audio">Audio</string>
+    <string name="content_location">Posizione</string>
+    <string name="content_contact">Contatto</string>
+    <string name="content_poll">Sondaggio</string>
+    <string name="content_call">Chiamata</string>
+    <string name="content_other">Messaggio</string>
+
+    <!-- Notifiche -->
+    <string name="notify_channel">Messaggi</string>
+    <string name="notify_me">Io</string>
+    <string name="notify_reply">Rispondi</string>
+    <string name="notify_read">Segna come letto</string>
+    <string name="settings_notify">Notifiche dei messaggi</string>
+    <string name="editor_fixed_chat">Chat fissa</string>
+    <string name="editor_pick_in_car">Scegli in auto</string>
+    <string name="car_pick_title">A chi?</string>
+    <string name="car_quick">Rapidi</string>
+    <string name="car_write">Scrivi</string>
+    <string name="car_send_to">Invia a %1$s</string>
 </resources>

@@ -3,6 +3,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".PrestoApp"
@@ -22,23 +23,27 @@
             </intent-filter>
         </activity>
 
-        <!-- Android Auto: the grid of messages. Category IOT, since Presto is not on the Play Store
-             (a messaging app there would be refused in this category): Android Auto shows it with
-             "Unknown sources" on in its developer settings. -->
+        <!-- Android Auto: quick messages and chats. Category MESSAGING (templated messaging, still in
+             beta: the Play Store doesn't take it yet; Presto is an APK from GitHub): Android Auto shows
+             it with "Unknown sources" on in its developer settings. -->
         <service
             android:name=".car.PrestoCarAppService"
             android:exported="true">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
+                <category android:name="androidx.car.app.category.MESSAGING" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".chats.NotificationReceiver"
+            android:exported="false" />
 
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
         <meta-data
             android:name="androidx.car.app.minCarApiLevel"
-            android:value="1" />
+            android:value="7" />
     </application>
 </manifest>

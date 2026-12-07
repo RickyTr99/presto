@@ -1,6 +1,10 @@
 package app.presto.ui
 
+import android.Manifest
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import app.presto.chats.Notifier
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
@@ -67,20 +71,23 @@ import app.presto.Settings
 import app.presto.ui.theme.FixedPalettes
 import app.presto.ui.theme.ThemeColor
 
-/** The phone's two tabs, the quick messages and the settings, and the pages they open. */
+/** The phone's three tabs, the quick messages, the chats and the settings, and the pages they open. */
 @Composable
 fun HomeScreen() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = listOf(
         BarTab(stringResource(R.string.tab_messages), Icons.Messages, Icons.MessagesFilled),
+        BarTab(stringResource(R.string.tab_chats), Icons.Chats, Icons.ChatsFilled),
         BarTab(stringResource(R.string.tab_settings), Icons.Settings, Icons.SettingsFilled),
     )
     // The message open in the editor: 0 = a new one, null = none.
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
+    var chat by rememberSaveable { mutableStateOf<Long?>(null) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (tab) {
             0 -> MessagesPage(onOpen = { editing = it }, onNew = { editing = 0L })
+            1 -> ChatsPage(onOpen = { chat = it })
             else -> SettingsPage(onHistory = { history = true })
         }
         BottomBar(
@@ -90,6 +97,7 @@ fun HomeScreen() {
         ) { tab = it }
         editing?.let { id -> EditorScreen(id, onClose = { editing = null }) }
         if (history) HistoryScreen(onBack = { history = false })
+        chat?.let { id -> ConversationScreen(id, onBack = { chat = null }) }
     }
 }
 
@@ -106,6 +114,17 @@ private fun SettingsPage(onHistory: () -> Unit) {
         new.save(context)
     }
     val color = ThemeColor.picked ?: ThemeColor.resolve(settings.themeColor)
+    // Android 13 and later ask before the first notification.
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        update(settings.copy(notifyMessages = granted))
+    }
+    fun setNotify(on: Boolean) {
+        if (on && !Notifier.canNotify(context)) {
+            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            update(settings.copy(notifyMessages = on))
+        }
+    }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = BarSpace),
@@ -149,6 +168,15 @@ private fun SettingsPage(onHistory: () -> Unit) {
                 onClick = { update(settings.copy(confirmInCar = !settings.confirmInCar)) },
             ) {
                 Switch(checked = settings.confirmInCar, onCheckedChange = { update(settings.copy(confirmInCar = it)) })
+            }
+        }
+        item {
+            InfoRow(
+                stringResource(R.string.settings_notify),
+                icon = Icons.Chats,
+                onClick = { setNotify(!settings.notifyMessages) },
+            ) {
+                Switch(checked = settings.notifyMessages, onCheckedChange = ::setNotify)
             }
         }
         item {

@@ -164,4 +164,47 @@
     <string name="car_not_linked">Link Telegram in Presto on your phone</string>
     <string name="car_empty">Add your messages in Presto on your phone</string>
     <string name="car_tap_again">Tap again to send</string>
+
+    <!-- Chats -->
+    <string name="tab_chats">Chats</string>
+    <string name="chats_title">Chats</string>
+    <string name="chats_favorites">Favorites</string>
+    <string name="chats_all">All</string>
+    <string name="chats_recent">Recent</string>
+    <string name="chats_none">No chats</string>
+    <string name="chat_add_favorite">Add to favorites</string>
+    <string name="chat_remove_favorite">Remove from favorites</string>
+    <string name="chat_preview_you">You: %1$s</string>
+    <string name="chat_preview_sender">%1$s: %2$s</string>
+    <string name="conversation_hint">Message</string>
+    <string name="conversation_send">Send</string>
+    <string name="conversation_dictate">Dictate</string>
+    <string name="conversation_empty">No messages</string>
+
+    <string name="content_photo">Photo</string>
+    <string name="content_video">Video</string>
+    <string name="content_voice">Voice message</string>
+    <string name="content_video_note">Video message</string>
+    <string name="content_sticker">Sticker</string>
+    <string name="content_gif">GIF</string>
+    <string name="content_file">File</string>
+    <string name="content_audio">Audio</string>
+    <string name="content_location">Location</string>
+    <string name="content_contact">Contact</string>
+    <string name="content_poll">Poll</string>
+    <string name="content_call">Call</string>
+    <string name="content_other">Message</string>
+
+    <!-- Notifications -->
+    <string name="notify_channel">Messages</string>
+    <string name="notify_me">Me</string>
+    <string name="notify_reply">Reply</string>
+    <string name="notify_read">Mark as read</string>
+    <string name="settings_notify">Message notifications</string>
+    <string name="editor_fixed_chat">Fixed chat</string>
+    <string name="editor_pick_in_car">Choose in the car</string>
+    <string name="car_pick_title">To whom?</string>
+    <string name="car_quick">Quick</string>
+    <string name="car_write">Write</string>
+    <string name="car_send_to">Send to %1$s</string>
 </resources>

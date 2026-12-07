@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.presto.R
+import app.presto.chats.Favorites
 import app.presto.messages.Messages
 import app.presto.messages.QuickIcon
 import app.presto.messages.QuickMessage
@@ -70,6 +71,7 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
     val resources = LocalResources.current
     val original = remember(id) { Messages.get(id) }
     var chatId by rememberSaveable { mutableStateOf(original?.chatId ?: 0L) }
+    var pickInCar by rememberSaveable { mutableStateOf(original?.picksInCar ?: false) }
     var chatName by rememberSaveable { mutableStateOf(original?.chatTitle ?: "") }
     var text by rememberSaveable { mutableStateOf(original?.text ?: "") }
     var label by rememberSaveable { mutableStateOf(original?.label ?: "") }
@@ -84,9 +86,16 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
     // The chat's name as Telegram has it now; the saved one while the chats load.
     val title = chat?.let { chatTitle(it, me) } ?: chatName
 
-    val edited = QuickMessage(id, chatId, title, text.trim(), label.trim(), icon)
-    val canSave = chatId != 0L && edited.text.isNotEmpty()
-    val changed = if (original == null) chatId != 0L || text.isNotBlank() || label.isNotBlank() else edited != original
+    val edited = QuickMessage(
+        id,
+        if (pickInCar) QuickMessage.PICK_IN_CAR else chatId,
+        if (pickInCar) "" else title,
+        text.trim(),
+        label.trim(),
+        icon,
+    )
+    val canSave = edited.text.isNotEmpty() && (pickInCar || chatId != 0L)
+    val changed = if (original == null) chatId != 0L || pickInCar || text.isNotBlank() || label.isNotBlank() else edited != original
 
     fun save() {
         Messages.save(edited)
@@ -124,7 +133,8 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
         ) {
             Spacer(Modifier.height(8.dp))
             FieldLabel(stringResource(R.string.editor_to))
-            RecipientRow(title, chat) { picking = true }
+            RecipientMode(pickInCar) { pickInCar = it }
+            if (pickInCar) FavoritesRow() else RecipientRow(title, chat) { picking = true }
 
             Spacer(Modifier.height(12.dp))
             FieldLabel(stringResource(R.string.editor_text))
@@ -159,7 +169,7 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
         ) {
             OutlinedButton(
                 onClick = { dialog = Dialog.Send },
-                enabled = canSave && !sending,
+                enabled = canSave && !pickInCar && !sending,
                 modifier = Modifier.weight(1f).height(52.dp),
             ) {
                 if (sending) {
@@ -278,6 +288,77 @@ private fun RecipientRow(title: String, chat: Telegram.ChatInfo?, onClick: () ->
             }
         }
         Icon(Icons.Chevron, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** "Fixed chat" or "Choose in the car": two halves of a pill, the chosen one filled. */
+@Composable
+private fun RecipientMode(pickInCar: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(4.dp),
+    ) {
+        listOf(false to R.string.editor_fixed_chat, true to R.string.editor_pick_in_car).forEach { (value, name) ->
+            val selected = value == pickInCar
+            Row(
+                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp))
+                    .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .selectable(selected, role = Role.RadioButton, onClick = { onChange(value) }),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (selected) {
+                    Icon(Icons.of(QuickIcon.Ok), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Spacer(Modifier.size(8.dp))
+                }
+                Text(
+                    stringResource(name),
+                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+/** The favorites the car offers first, their photos overlapping. */
+@Composable
+private fun FavoritesRow() {
+    val favorites by Favorites.list.collectAsStateWithLifecycle()
+    val chats by Telegram.chats.collectAsStateWithLifecycle()
+    val byId = remember(chats) { chats.associateBy { it.id } }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (favorites.isEmpty()) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Star, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+            }
+        } else {
+            Box {
+                favorites.take(4).forEachIndexed { index, favorite ->
+                    val chat = byId[favorite.chatId]
+                    Box(
+                        Modifier.padding(start = (index * 26).dp).border(2.dp, MaterialTheme.colorScheme.surfaceContainerLow, CircleShape),
+                    ) {
+                        ChatAvatar(favorite.title, chat?.photo, favorite.chatId, size = 36.dp)
+                    }
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.chats_favorites) + if (favorites.isEmpty()) "" else " · ${favorites.size}",
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

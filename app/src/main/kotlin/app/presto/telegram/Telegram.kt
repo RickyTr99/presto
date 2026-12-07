@@ -37,6 +37,30 @@ import dev.g000sha256.tdl.dto.ChatTypeSupergroup
 import dev.g000sha256.tdl.dto.EmailAddressAuthenticationCode
 import dev.g000sha256.tdl.dto.FormattedText
 import dev.g000sha256.tdl.dto.InputMessageText
+import dev.g000sha256.tdl.dto.Message
+import dev.g000sha256.tdl.dto.MessageAnimation
+import dev.g000sha256.tdl.dto.MessageAudio
+import dev.g000sha256.tdl.dto.MessageCall
+import dev.g000sha256.tdl.dto.MessageContact
+import dev.g000sha256.tdl.dto.MessageContent
+import dev.g000sha256.tdl.dto.MessageDocument
+import dev.g000sha256.tdl.dto.MessageLocation
+import dev.g000sha256.tdl.dto.MessagePhoto
+import dev.g000sha256.tdl.dto.MessagePoll
+import dev.g000sha256.tdl.dto.MessageSender
+import dev.g000sha256.tdl.dto.MessageSenderChat
+import dev.g000sha256.tdl.dto.MessageSenderUser
+import dev.g000sha256.tdl.dto.MessageSourceChatHistory
+import dev.g000sha256.tdl.dto.MessageSticker
+import dev.g000sha256.tdl.dto.MessageText
+import dev.g000sha256.tdl.dto.MessageVideo
+import dev.g000sha256.tdl.dto.MessageVideoNote
+import dev.g000sha256.tdl.dto.MessageVoiceNote
+import dev.g000sha256.tdl.dto.UpdateChatNotificationSettings
+import dev.g000sha256.tdl.dto.UpdateChatReadInbox
+import dev.g000sha256.tdl.dto.UpdateDeleteMessages
+import dev.g000sha256.tdl.dto.UpdateMessageContent
+import dev.g000sha256.tdl.dto.UpdateNewMessage
 import dev.g000sha256.tdl.dto.File as TdFile
 import dev.g000sha256.tdl.dto.Update
 import dev.g000sha256.tdl.dto.UpdateAuthorizationState
@@ -57,7 +81,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -114,7 +141,44 @@ object Telegram {
         val photo: Photo?,
         /** Its place in the main chat list (higher first); 0 when it isn't there. */
         val order: Long,
+        val last: Msg? = null,
+        val unread: Int = 0,
+        /** The last incoming message read: the ones after it are unread. */
+        val lastReadInbox: Long = 0,
+        /** Notifications off for this chat. */
+        val muted: Boolean = false,
+    ) {
+        val isGroup get() = kind == Kind.Group || kind == Kind.Channel
+    }
+
+    /** What a message holds, for its text: only [Text] is all words, the others may add a caption. */
+    enum class Content { Text, Photo, Video, Voice, VideoNote, Sticker, Gif, File, Audio, Location, Contact, Poll, Call, Other }
+
+    /** A message as Presto shows it: words only, media by their [content] kind. */
+    data class Msg(
+        val id: Long,
+        val chatId: Long,
+        val outgoing: Boolean,
+        /** Who wrote it, for groups; empty when unknown. */
+        val sender: String,
+        val senderId: Long,
+        val content: Content,
+        /** The text, the caption or the sticker's emoji; may be empty. */
+        val text: String,
+        /** Unix time, in seconds. */
+        val date: Int,
+        /** Still on its way to Telegram's servers. */
+        val sending: Boolean,
     )
+
+    /** Changes to messages, for whoever shows a chat. */
+    sealed interface MessageEvent {
+        data class New(val message: Msg) : MessageEvent
+        /** A message sent: its temporary id becomes the server's. */
+        data class Sent(val oldId: Long, val message: Msg) : MessageEvent
+        data class Edited(val chatId: Long, val id: Long, val content: Content, val text: String) : MessageEvent
+        data class Deleted(val chatId: Long, val ids: Set<Long>) : MessageEvent
+    }
 
     private const val TAG = "Telegram"
 
@@ -143,6 +207,12 @@ object Telegram {
 
     private val photoPaths = ConcurrentHashMap<Int, String>()
 
+    // Users' names, for who wrote what in groups.
+    private val userNames = ConcurrentHashMap<Long, String>()
+
+    private val _messageEvents = MutableSharedFlow<MessageEvent>(extraBufferCapacity = 256)
+    val messageEvents: SharedFlow<MessageEvent> = _messageEvents.asSharedFlow()
+
     private val databaseDirectory get() = File(appContext.filesDir, "tdlib")
 
     fun start(context: Context) {
@@ -157,6 +227,7 @@ object Telegram {
         _chats.value = emptyList()
         _account.value = null
         photoPaths.clear()
+        userNames.clear()
         val created = TdlClient.create()
         client = created
         // Updates have no replay: listen before the first request, which starts TDLib.
@@ -177,11 +248,35 @@ object Telegram {
             is UpdateChatPosition -> if (update.position.list is ChatListMain) {
                 editChat(update.chatId) { it.copy(order = update.position.order) }
             }
-            is UpdateChatLastMessage -> editChat(update.chatId) { it.copy(order = mainOrder(update.positions)) }
+            is UpdateChatLastMessage -> editChat(update.chatId) {
+                it.copy(order = mainOrder(update.positions), last = update.lastMessage?.toMsg())
+            }
+            is UpdateChatReadInbox -> editChat(update.chatId) {
+                it.copy(unread = update.unreadCount, lastReadInbox = update.lastReadInboxMessageId)
+            }
+            is UpdateChatNotificationSettings -> editChat(update.chatId) { it.copy(muted = update.notificationSettings.isMuted()) }
+            is UpdateNewMessage -> _messageEvents.tryEmit(MessageEvent.New(update.message.toMsg()))
+            is UpdateMessageContent -> {
+                val (content, text) = update.newContent.describe()
+                _messageEvents.tryEmit(MessageEvent.Edited(update.chatId, update.messageId, content, text))
+            }
+            is UpdateDeleteMessages -> if (update.isPermanent) {
+                _messageEvents.tryEmit(MessageEvent.Deleted(update.chatId, update.messageIds.toSet()))
+            }
             is UpdateChatDraftMessage -> editChat(update.chatId) { it.copy(order = mainOrder(update.positions)) }
-            is UpdateMessageSendSucceeded -> sendFinished(update.oldMessageId, SendResult.Sent)
-            is UpdateMessageSendFailed -> sendFinished(update.oldMessageId, SendResult.Failed(update.error.message))
-            is UpdateUser -> if (update.user.id == _account.value?.id) _account.value = update.user.toAccount()
+            is UpdateMessageSendSucceeded -> {
+                sendFinished(update.oldMessageId, SendResult.Sent)
+                _messageEvents.tryEmit(MessageEvent.Sent(update.oldMessageId, update.message.toMsg()))
+            }
+            is UpdateMessageSendFailed -> {
+                sendFinished(update.oldMessageId, SendResult.Failed(update.error.message))
+                // A failed message stays in the chat only as long as Telegram keeps it: Presto drops it.
+                _messageEvents.tryEmit(MessageEvent.Deleted(update.message.chatId, setOf(update.oldMessageId)))
+            }
+            is UpdateUser -> {
+                userNames[update.user.id] = update.user.fullName()
+                if (update.user.id == _account.value?.id) _account.value = update.user.toAccount()
+            }
             else -> {}
         }
     }
@@ -288,6 +383,10 @@ object Telegram {
             },
             photo = chat.photo?.small?.toPhoto(),
             order = mainOrder(chat.positions),
+            last = chat.lastMessage?.toMsg(),
+            unread = chat.unreadCount,
+            lastReadInbox = chat.lastReadInboxMessageId,
+            muted = chat.notificationSettings.isMuted(),
         )
         chatsChanged()
     }
@@ -363,6 +462,94 @@ object Telegram {
         }
     }
 
+    // Messages.
+
+    /** The chat with [id], as the list has it; null before TDLib has told about it. */
+    fun chat(id: Long): ChatInfo? = _chats.value.firstOrNull { it.id == id }
+
+    /**
+     * Up to [limit] messages of [chatId] older than [fromId] (0: the newest), oldest first. Fewer when the
+     * chat has no more; TDLib gives what it has on the phone first, so this asks until it has enough.
+     */
+    suspend fun history(chatId: Long, fromId: Long = 0, limit: Int = 30): List<Msg> {
+        val client = client ?: return emptyList()
+        val found = ArrayList<Msg>()
+        var from = fromId
+        repeat(5) {
+            val page = client.getChatHistory(chatId = chatId, fromMessageId = from, offset = 0, limit = limit - found.size, onlyLocal = false)
+            // TDLib's array may hold nulls (messages it can't show).
+            val messages = (page as? TdlResult.Success)?.result?.messages?.filterNotNull() ?: return found.asReversed()
+            if (messages.isEmpty()) return found.asReversed()
+            messages.mapTo(found) { it.toMsg() }
+            from = messages.last().id
+            if (found.size >= limit) return found.asReversed()
+        }
+        return found.asReversed()
+    }
+
+    /** Tells Telegram a chat is on screen (or no more): it then sends its updates and marks what is read. */
+    suspend fun openChat(chatId: Long) {
+        client?.openChat(chatId = chatId)
+    }
+
+    suspend fun closeChat(chatId: Long) {
+        client?.closeChat(chatId = chatId)
+    }
+
+    /** Marks [chatId] read up to [upTo] (by default, its last message). */
+    suspend fun markRead(chatId: Long, upTo: Long? = null) {
+        val client = client ?: return
+        val last = upTo ?: chat(chatId)?.last?.id ?: return
+        client.viewMessages(chatId = chatId, messageIds = longArrayOf(last), source = MessageSourceChatHistory(), forceRead = true)
+    }
+
+    private fun Message.toMsg(): Msg {
+        val (content, text) = content.describe()
+        val from = senderId
+        return Msg(
+            id = id,
+            chatId = chatId,
+            outgoing = isOutgoing,
+            sender = senderName(from),
+            senderId = from.id(),
+            content = content,
+            text = text,
+            date = date,
+            sending = sendingState != null,
+        )
+    }
+
+    private fun MessageSender.id(): Long = when (this) {
+        is MessageSenderUser -> userId
+        is MessageSenderChat -> chatId
+    }
+
+    private fun senderName(sender: MessageSender): String = when (sender) {
+        is MessageSenderUser -> userNames[sender.userId] ?: ""
+        is MessageSenderChat -> chatMap[sender.chatId]?.title ?: ""
+    }
+
+    private fun MessageContent.describe(): Pair<Content, String> = when (this) {
+        is MessageText -> Content.Text to text.text
+        is MessagePhoto -> Content.Photo to caption.text
+        is MessageVideo -> Content.Video to caption.text
+        is MessageVoiceNote -> Content.Voice to caption.text
+        is MessageVideoNote -> Content.VideoNote to ""
+        is MessageSticker -> Content.Sticker to sticker.emoji
+        is MessageAnimation -> Content.Gif to caption.text
+        is MessageDocument -> Content.File to caption.text
+        is MessageAudio -> Content.Audio to caption.text
+        is MessageLocation -> Content.Location to ""
+        is MessageContact -> Content.Contact to ""
+        is MessagePoll -> Content.Poll to ""
+        is MessageCall -> Content.Call to ""
+        else -> Content.Other to ""
+    }
+
+    private fun dev.g000sha256.tdl.dto.ChatNotificationSettings.isMuted() = !useDefaultMuteFor && muteFor > 0
+
+    private fun User.fullName() = listOf(firstName, lastName).filter { it.isNotBlank() }.joinToString(" ")
+
     // Photos.
 
     /** The path of [photo] on the phone, downloading it first if needed; null if it can't be had. */
@@ -425,7 +612,7 @@ object Telegram {
 
     private fun User.toAccount() = Account(
         id = id,
-        name = listOf(firstName, lastName).filter { it.isNotBlank() }.joinToString(" "),
+        name = fullName(),
         phone = phoneNumber,
         photo = profilePhoto?.small?.toPhoto(),
     )

@@ -200,7 +200,11 @@ private fun MessageRow(
     onClick: () -> Unit,
 ) {
     val me by Telegram.account.collectAsStateWithLifecycle()
-    val title = chat?.let { chatTitle(it, me) } ?: message.chatTitle
+    val title = when {
+        message.picksInCar -> stringResource(R.string.editor_pick_in_car)
+        chat != null -> chatTitle(chat, me)
+        else -> message.chatTitle
+    }
     val dragging = reorder.dragging == message.id
     val haptic = LocalHapticFeedback.current
     val gap = with(LocalDensity.current) { 2.dp.toPx() }
@@ -233,7 +237,16 @@ private fun MessageRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ChatAvatar(title, chat?.photo, message.chatId)
+        if (message.picksInCar) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.People, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            }
+        } else {
+            ChatAvatar(title, chat?.photo, message.chatId)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 title,

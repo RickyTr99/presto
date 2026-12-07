@@ -19,6 +19,7 @@ import java.io.File
 /** A ready-made message: one tile in the car. */
 data class QuickMessage(
     val id: Long,
+    /** The recipient; [PICK_IN_CAR] when the car asks for it at each send. */
     val chatId: Long,
     /** The chat's name when the message was saved: the car shows it even before Telegram's chats load. */
     val chatTitle: String,
@@ -28,6 +29,12 @@ data class QuickMessage(
     val icon: QuickIcon,
 ) {
     val carLabel: String get() = label.ifBlank { text }
+
+    val picksInCar: Boolean get() = chatId == PICK_IN_CAR
+
+    companion object {
+        const val PICK_IN_CAR = 0L
+    }
 }
 
 /** One send, from the car or from the phone. */
@@ -47,7 +54,7 @@ data class SentEntry(
  * A small JSON file in the app's private storage, loaded at start and rewritten on each change.
  * Its writes go one after the other, in the order of the changes.
  */
-private class JsonStore<T>(context: Context, name: String, private val read: (JSONObject) -> T, private val write: (T) -> JSONObject) {
+internal class JsonStore<T>(context: Context, name: String, private val read: (JSONObject) -> T, private val write: (T) -> JSONObject) {
     private val file = AtomicFile(File(context.filesDir, name))
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
