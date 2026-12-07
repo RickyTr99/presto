@@ -31,7 +31,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # The same debug key as the developer's PC, so CI APKs install over local builds.
+      # The same debug key as the developer's PC, so CI APKs install over local builds and each other.
       - name: Debug key
         env:
           DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
@@ -39,7 +39,8 @@ jobs:
           if [ -z "$DEBUG_KEYSTORE" ]; then
             echo "::warning::No DEBUG_KEYSTORE secret: this APK has a random key and won't update the installed app"
           else
-            mkdir -p ~/.android && echo "$DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+            echo "$DEBUG_KEYSTORE" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+            echo "PRESTO_DEBUG_KEYSTORE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
           fi
 
       # Says whether the keys are there and well formed, never what they are.
@@ -61,6 +62,12 @@ jobs:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: ./gradlew assembleDebug --console=plain
+
+      # The signer's fingerprint (public): it must stay the same from one build to the next.
+      - name: Signature
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/*.apk | grep SHA-256
 
       - uses: actions/upload-artifact@v4
         with:

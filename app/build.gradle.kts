@@ -48,6 +48,16 @@ android {
     }
 
     signingConfigs {
+        // CI: the debug key from the DEBUG_KEYSTORE secret, by path, so every APK has the same signature
+        // and installs over the last one. Locally: Android's usual ~/.android/debug.keystore.
+        System.getenv("PRESTO_DEBUG_KEYSTORE")?.let(::file)?.takeIf { it.exists() }?.let { keystore ->
+            getByName("debug") {
+                storeFile = keystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         if (!signingProps.isEmpty) {
             create("release") {
                 storeFile = file(signingProps.getProperty("storeFile"))
@@ -100,8 +110,3 @@ dependencies {
     testImplementation(libs.junit)
 }
 
-// The debug key is not an input Gradle tracks: an APK from the build cache would keep the key of the
-// build that made it. Packaging always runs, so every APK is signed with this machine's key.
-tasks.matching { it.name.startsWith("package") && it.name.endsWith("Debug") }.configureEach {
-    outputs.cacheIf { false }
-}
