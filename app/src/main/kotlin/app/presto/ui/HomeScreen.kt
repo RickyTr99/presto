@@ -111,27 +111,30 @@ private fun TabPages(current: Int, count: Int, page: @Composable (Int) -> Unit) 
         animate(progress, 1f, animationSpec = tween(380, easing = SpringEasing)) { value, _ -> progress = value }
     }
     val shift = with(LocalDensity.current) { 28.dp.toPx() }
-    built.forEach { index ->
-        key(index) {
-            Box(
-                Modifier.fillMaxSize().layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    layout(placeable.width, placeable.height) {
-                        val p = progress
-                        val entering = index == state.to
-                        if (entering || (index == state.from && p < 1f)) {
-                            placeable.placeWithLayer(0, 0, zIndex = if (entering) 1f else 0f) {
-                                if (entering) {
-                                    alpha = (p / 0.6f).coerceAtMost(1f)
-                                    translationX = (if (state.to > state.from) 1 else -1) * shift * (1f - p)
-                                } else {
-                                    alpha = 1f - (p / 0.3f).coerceAtMost(1f)
+    // Their own box: the pages' z-index must stay among them, below the bar and the screens opened over them.
+    Box(Modifier.fillMaxSize()) {
+        built.forEach { index ->
+            key(index) {
+                Box(
+                    Modifier.fillMaxSize().layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, placeable.height) {
+                            val p = progress
+                            val entering = index == state.to
+                            if (entering || (index == state.from && p < 1f)) {
+                                placeable.placeWithLayer(0, 0, zIndex = if (entering) 1f else 0f) {
+                                    if (entering) {
+                                        alpha = (p / 0.6f).coerceAtMost(1f)
+                                        translationX = (if (state.to > state.from) 1 else -1) * shift * (1f - p)
+                                    } else {
+                                        alpha = 1f - (p / 0.3f).coerceAtMost(1f)
+                                    }
                                 }
                             }
                         }
-                    }
-                },
-            ) { CompositionLocalProvider(LocalTabShown provides (index == current)) { page(index) } }
+                    },
+                ) { CompositionLocalProvider(LocalTabShown provides (index == current)) { page(index) } }
+            }
         }
     }
 }
