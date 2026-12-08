@@ -1,49 +1,77 @@
-# Presto
+<p align="center">
+  <img src=".github/icon.svg" alt="Presto" width="128">
+</p>
 
-A Telegram client for **Android Auto**. Ready-made messages go with one tap ("On my way" to mom, "Leaving now" to a
-group), and your chats are there too, favorites first: listen to them and reply by voice.
+<h1 align="center">Presto</h1>
+
+Presto sends ready-made Telegram messages from **Android Auto** with one tap: "On my way" to mom, "Leaving now" to
+a group. No dictation, no phone in hand. Your chats are in the car too, favorites first, to listen to and answer.
 
 > [!NOTE]
-> Early version: get the APK from the [releases](https://github.com/RickyTr99/presto/releases).
+> Early version. Get the APK from the [releases](https://github.com/RickyTr99/presto/releases).
+
+## Features
+
+- **Quick messages:** write them on the phone, each with a chat and one of twelve icons, and order them as the
+  car's grid. A tap in the car sends it from your own account, not a bot; asking to confirm first is optional.
+- **"Choose in the car":** a message without a fixed chat asks "To whom?" when tapped, favorites first.
+- **Location:** a quick message can send where the phone is.
+- **Chats in the car:** recent chats with their last messages, favorites first. Android Auto reads them aloud and
+  takes voice replies; "Quick" answers with one of your messages, and while parked you can type.
+- **Reliable sends:** what can't go out without network waits and leaves as soon as there is some, even if the app
+  was closed. A history in Settings lists every send.
+- **Phone app:** favorite chats in a grid, how many recent chats the car shows, theme color, backup and restore of
+  messages and favorites. Presto isn't a Telegram client on the phone: Telegram stays the app for that.
+- **Installs itself for Android Auto** and updates itself from the releases (see below).
+
+## Requirements
+
+- Android 10 or later, arm64.
+- Android Auto 17 or later, with **Unknown sources** on (see below).
+- A Telegram account.
+
+## Installing
+
+Android Auto only shows apps built with the Car App Library when the Play Store installed them, and Presto comes
+from GitHub. Presto takes care of that:
+
+1. download the APK from the [latest release](https://github.com/RickyTr99/presto/releases/latest) and install it;
+2. open Presto and tap **Activate** on the notice under the title. Android asks once to allow installs from Presto,
+   then to update the app: Presto reinstalls itself with the Play Store as its installer, and the notice goes away;
+3. in Android Auto's settings, tap **Version** ten times to enable developer settings, then menu ⋮ →
+   **Developer settings** → turn on **Unknown sources**.
+
+Updates come the same way, from Settings → **Update**. If **Activate** doesn't work on your phone (some installers
+ignore the requested installer), install Presto with [KingInstaller](https://github.com/fcaronte/KingInstaller)
+and Shizuku instead.
 
 ## How it works
 
-- On the **phone**: link your Telegram account (number, code, 2FA password if you have one), write your quick
-  messages and pick who gets each one, or let the car ask. Pick your favorite chats and how many recent chats
-  the car shows. Presto isn't a full client on the phone: Telegram stays the app for that.
-- In the **car**: two tabs. *Messages* is a grid of buttons: a tap sends the message, from your own account
-  (asking to confirm first is optional); a message without a fixed chat asks "To whom?", favorites first.
-  *Chats* lists your conversations, favorites first: open one to see its last messages and answer with a quick
-  message, or type while parked.
-
-Presto talks to Telegram with [TDLib](https://github.com/tdlib/td), Telegram's own library. There is no server: your
-session stays on the phone.
-
-## Installing on Android Auto
-
-Presto is distributed as an APK from the GitHub releases, not from the Play Store. Android Auto 17 and later
-refuse sideloaded apps built with the Car App Library, even with **Unknown sources** on: Presto has to look as if it
-came from the Play Store. It does that by itself:
-
-1. download the APK from the [latest release](https://github.com/RickyTr99/presto/releases/latest) and install it;
-2. open Presto and tap **Activate** on the notice above the bar. Android asks once to allow installs from Presto,
-   then to update the app: Presto reinstalls itself with the Play Store as its installer, and the notice goes away.
-
-Updates come the same way, from Settings → **Update**. If **Activate** doesn't work on your phone (its installer
-ignores the requested installer), install Presto with [KingInstaller](https://github.com/fcaronte/KingInstaller)
-and Shizuku instead.
-
-Then, in Android Auto:
-
-1. Android Auto settings → tap **Version** ten times to enable developer settings;
-2. menu ⋮ → **Developer settings** → turn on **Unknown sources**.
+- **Telegram:** [TDLib](https://github.com/tdlib/td), Telegram's own library, through
+  [tdl-coroutines](https://github.com/g000sha256/tdl-coroutines). You sign in with your number, code and 2FA
+  password; the session stays on the phone, in a database encrypted with a key kept in the Android Keystore. There
+  is no server.
+- **Car:** the [Android for Cars App Library](https://developer.android.com/training/cars), messaging category: a
+  grid of quick messages and Android Auto's own conversation list for the chats.
+- **Phone:** Kotlin and Jetpack Compose, Material 3, in the style of
+  [DroidNux](https://github.com/RickyTr99/droidnux).
+- **Install source:** Presto hands its own APK, or a downloaded update, to Android's package installer with the Play
+  Store named as installer, which Android Auto checks.
 
 ## Building
 
-A full JDK 21 (with `javac`) and the Android SDK; then `./gradlew assembleDebug`.
+Requirements: a full JDK 21 (with `javac`) and the Android SDK.
 
-Telegram identifies apps with an `api_id` and `api_hash`. Official builds use Presto's; to build your own, register
-an app on [my.telegram.org](https://my.telegram.org) and put the keys in `local.properties` (never committed):
+```sh
+git clone https://github.com/RickyTr99/presto.git
+cd presto
+./gradlew assembleDebug
+```
+
+The APK is in `app/build/outputs/apk/debug/`. Only `arm64-v8a` is supported.
+
+Telegram identifies apps with an `api_id` and `api_hash`. Official builds use Presto's; for your own, register an
+app on [my.telegram.org](https://my.telegram.org) and put the keys in `local.properties` (never committed):
 
 ```properties
 telegram.apiId=123456
@@ -52,7 +80,12 @@ telegram.apiHash=0123456789abcdef0123456789abcdef
 
 Without them the app asks for keys before the phone number.
 
+## Credits
+
+- [TDLib](https://github.com/tdlib/td), Boost Software License 1.0
+- [tdl-coroutines](https://github.com/g000sha256/tdl-coroutines), Apache-2.0
+- [Android for Cars App Library](https://developer.android.com/jetpack/androidx/releases/car-app) and Jetpack, Apache-2.0
+
 ## License
 
-[GPL-3.0](LICENSE). TDLib is under the Boost Software License 1.0; Presto uses it through
-[tdl-coroutines](https://github.com/g000sha256/tdl-coroutines) (Apache-2.0).
+Presto is licensed under the [GPL-3.0](LICENSE).

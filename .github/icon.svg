@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="160" height="160">
+  <!-- Presto's launcher icon (res/drawable/ic_launcher_foreground.xml) on its ground, as a rounded square. -->
+  <defs>
+    <linearGradient id="p" gradientUnits="userSpaceOnUse" x1="26.6" y1="24.5" x2="83.5" y2="83.5">
+      <stop offset="0" stop-color="#B4D2FF"/>
+      <stop offset="1" stop-color="#5B78E0"/>
+    </linearGradient>
+  </defs>
+  <rect x="18" y="18" width="72" height="72" rx="18" fill="#1A1B20"/>
+  <g transform="translate(54 54) scale(0.95) translate(-54 -54)" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M30.27,32.5 L65.53,32.5 C72.18,32.5 76.62,37.89 75.45,44.54 C74.28,51.19 67.93,56.58 61.29,56.58 L56.13,56.58 L42.47,75.5 L48.08,43.68" stroke="url(#p)"/>
+    <path d="M34.17,44.54 L41.05,44.54" stroke="#FFFFFF"/>
+  </g>
+</svg>
