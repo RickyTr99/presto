@@ -1,6 +1,7 @@
 package app.presto.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +52,7 @@ import app.presto.chats.Favorite
 import app.presto.chats.Favorites
 import app.presto.telegram.Telegram
 
-/** The chats tab: the favorites, four photos a row, and how the car shows the chats. */
+/** The chats tab: the favorites, four photos a row in a tinted card, and how the car shows the chats. */
 @Composable
 fun ChatsPage(onAdd: () -> Unit) {
     val context = LocalContext.current
@@ -74,23 +75,35 @@ fun ChatsPage(onAdd: () -> Unit) {
         item { Spacer(Modifier.height(10.dp)) }
 
         item { SectionHeader(stringResource(R.string.chats_favorites)) }
-        // Four a row; the last cell after the favorites adds one.
-        val cells = favorites.map<Favorite, Favorite?> { it } + null
-        cells.chunked(4).forEach { row ->
-            item(key = row.firstOrNull()?.chatId ?: "add") {
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    row.forEach { favorite ->
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                            if (favorite == null) {
-                                AddBubble(onAdd)
-                            } else {
-                                val chat = byId[favorite.chatId]
-                                val title = chat?.let { chatTitle(it, me) } ?: favorite.title
-                                FavoriteBubble(favorite, title, chat, favorites.indexOf(favorite), favorites.size)
+        // Four a row, in a card of their own tinted with the theme color, so they stand apart from the
+        // settings below; the last cell after the favorites adds one.
+        item(key = "favorites") {
+            val cells = favorites.map<Favorite, Favorite?> { it } + null
+            val primary = MaterialTheme.colorScheme.primary
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(CardShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .background(primary.copy(alpha = 0.08f))
+                    .border(1.dp, primary.copy(alpha = 0.22f), CardShape)
+                    .padding(horizontal = 6.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                cells.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth()) {
+                        row.forEach { favorite ->
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                                if (favorite == null) {
+                                    AddBubble(onAdd)
+                                } else {
+                                    val chat = byId[favorite.chatId]
+                                    val title = chat?.let { chatTitle(it, me) } ?: favorite.title
+                                    FavoriteBubble(favorite, title, chat, favorites.indexOf(favorite), favorites.size)
+                                }
                             }
                         }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
