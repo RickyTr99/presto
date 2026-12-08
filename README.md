@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/banner.png" alt="Presto" width="640">
+  <img src=".github/presto-banner.png" alt="Presto" width="640">
 </p>
 
 Presto sends ready-made Telegram messages from **Android Auto** with one tap: "On my way" to mom, "Leaving now" to
