@@ -1,7 +1,17 @@
 package app.presto.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -29,12 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RadialGradientShader
-import androidx.compose.ui.graphics.Shader
-import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -54,7 +61,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import kotlin.math.hypot
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.sin
 
 // DroidNux's (MoonVibe's) shapes: rows 12 dp, cards 20 dp, dialogs 28 dp.
 val RowShape = RoundedCornerShape(12.dp)
@@ -127,50 +137,87 @@ fun StepDots(current: Int, count: Int, modifier: Modifier = Modifier) {
 /** A tab of [BottomBar]: its name, and its icon outlined or (when chosen) filled. */
 class BarTab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-private val TabColor = Color(0xFFA9ABB3)
+/** Settles quickly without overshooting: MyShelf's `--ease-spring`, for the bar's blob and the pages. */
+val SpringEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
-/** The selected tab's pill in the theme's accent [color]: lit from above, like a raised key. */
-private fun pillBrush(color: Color) = object : ShaderBrush() {
-    override fun createShader(size: Size): Shader {
-        val center = Offset(size.width / 2, size.height * 0.35f)
-        val radius = hypot(size.width / 2, size.height * 0.65f)
-        return RadialGradientShader(center, radius, listOf(color.copy(alpha = 0.34f), color.copy(alpha = 0.16f)), listOf(0f, 0.75f))
+/**
+ * The floating bar (MyShelf's, with HairStudio's tonal pill): each tab is its icon over its name, and a pill in the
+ * accent color sits behind the current one. On a change the pill slides to the new tab and stretches a little
+ * halfway, more the farther it goes; it moves in the draw layer only, so the bar never lays out again.
+ */
+@Composable
+fun BottomBar(tabs: List<BarTab>, current: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val height = 56.dp
+    val gap = 4.dp
+    val pillShape = RoundedCornerShape(18.dp)
+    // Where the pill is, in tabs, and where its slide started: the stretch peaks halfway between the two.
+    val position = remember { Animatable(current.toFloat()) }
+    var from by remember { mutableFloatStateOf(current.toFloat()) }
+    LaunchedEffect(current) {
+        from = position.value
+        position.animateTo(current.toFloat(), tween(420, easing = SpringEasing))
+    }
+    Box(
+        modifier.widthIn(max = 380.dp).fillMaxWidth().padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            // A key's edge: a hairline brighter on top, instead of a shadow.
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(24.dp))
+            .padding(6.dp),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val item = (maxWidth - gap * (tabs.size - 1)) / tabs.size
+            val step = with(LocalDensity.current) { (item + gap).toPx() }
+            Box(
+                Modifier.size(item, height)
+                    .graphicsLayer {
+                        val distance = abs(current - from)
+                        val progress = if (distance == 0f) 1f else (abs(position.value - from) / distance).coerceIn(0f, 1f)
+                        translationX = position.value * step
+                        scaleX = 1f + min(0.3f, distance * 0.1f) * sin(PI.toFloat() * progress)
+                    }
+                    .clip(pillShape)
+                    .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.32f), accent.copy(alpha = 0.2f))))
+                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)), pillShape),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                tabs.forEachIndexed { index, tab -> BarItem(tab, index == current, Modifier.size(item, height)) { onSelect(index) } }
+            }
+        }
     }
 }
 
-/** DroidNux's floating rounded bar: each tab is its icon over its name, the current one on a pill. */
+/** One tab of [BottomBar]: no ripple (the pill is the feedback), it just sinks a little while pressed. */
 @Composable
-fun BottomBar(tabs: List<BarTab>, current: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
-    val item = 104.dp
-    val height = 60.dp
-    val accent = MaterialTheme.colorScheme.primary
-    val pill = remember(accent) { pillBrush(accent) }
-    val pillOffset by animateDpAsState(item * current, tween(250), label = "pill")
-    Box(modifier.clip(RoundedCornerShape(40.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(6.dp)) {
-        Box(Modifier.offset(x = pillOffset).size(item, height).clip(RoundedCornerShape(height / 2)).background(pill))
-        Row {
-            tabs.forEachIndexed { index, tab ->
-                val selected = index == current
-                val color by animateColorAsState(if (selected) Color.White else TabColor, tween(150), label = "tab")
-                Column(
-                    Modifier.size(item, height).clip(RoundedCornerShape(height / 2))
-                        .selectable(selected, role = Role.Tab, onClick = { onSelect(index) }),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                ) {
-                    Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = color, modifier = Modifier.size(24.dp))
-                    Text(
-                        tab.label,
-                        color = color,
-                        fontSize = 11.sp,
-                        letterSpacing = 0.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+private fun BarItem(tab: BarTab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, tween(if (pressed) 80 else 300, easing = SpringEasing), label = "press")
+    val color by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        tween(300),
+        label = "tab",
+    )
+    Column(
+        modifier.selectable(selected, interactionSource = press, indication = null, role = Role.Tab, onClick = onClick)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+    ) {
+        Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = color, modifier = Modifier.size(24.dp))
+        Text(
+            tab.label,
+            color = color,
+            fontSize = 11.sp,
+            letterSpacing = 0.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

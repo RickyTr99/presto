@@ -1,6 +1,14 @@
 package app.presto.ui
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.platform.LocalDensity
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,16 +92,38 @@ fun HomeScreen() {
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
     var chat by rememberSaveable { mutableStateOf<Long?>(null) }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        when (tab) {
-            0 -> MessagesPage(onOpen = { editing = it }, onNew = { editing = 0L })
-            1 -> ChatsPage(onOpen = { chat = it })
-            else -> SettingsPage(onHistory = { history = true })
+    // Back from the other tabs goes to the first one; registered first, so the pages' own handlers win.
+    BackHandler(enabled = tab != 0) { tab = 0 }
+    val background = MaterialTheme.colorScheme.background
+    val shift = with(LocalDensity.current) { 28.dp.roundToPx() }
+    Box(Modifier.fillMaxSize().background(background)) {
+        // The next page comes in from the side the pill is heading to; the old one just fades.
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val side = if (targetState > initialState) 1 else -1
+                (fadeIn(tween(260)) + slideInHorizontally(tween(420, easing = SpringEasing)) { side * shift }) togetherWith
+                    fadeOut(tween(120))
+            },
+            label = "page",
+        ) { page ->
+            when (page) {
+                0 -> MessagesPage(onOpen = { editing = it }, onNew = { editing = 0L })
+                1 -> ChatsPage(onOpen = { chat = it })
+                else -> SettingsPage(onHistory = { history = true })
+            }
         }
+        // What scrolls under the bar fades into the background instead of showing around it.
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.6f to background))
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .height(84.dp),
+        )
         BottomBar(
             tabs,
             tab,
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 20.dp),
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp),
         ) { tab = it }
         editing?.let { id -> EditorScreen(id, onClose = { editing = null }) }
         if (history) HistoryScreen(onBack = { history = false })
