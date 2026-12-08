@@ -1,8 +1,6 @@
 <p align="center">
-  <img src=".github/icon.svg" alt="Presto" width="128">
+  <img src=".github/banner.png" alt="Presto" width="640">
 </p>
-
-<h1 align="center">Presto</h1>
 
 Presto sends ready-made Telegram messages from **Android Auto** with one tap: "On my way" to mom, "Leaving now" to
 a group. No dictation, no phone in hand. Your chats are in the car too, favorites first, to listen to and answer.
@@ -85,6 +83,7 @@ Without them the app asks for keys before the phone number.
 - [TDLib](https://github.com/tdlib/td), Boost Software License 1.0
 - [tdl-coroutines](https://github.com/g000sha256/tdl-coroutines), Apache-2.0
 - [Android for Cars App Library](https://developer.android.com/jetpack/androidx/releases/car-app) and Jetpack, Apache-2.0
+- [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) (OFL) in the banner
 
 ## License
 
