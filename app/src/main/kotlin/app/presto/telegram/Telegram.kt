@@ -405,7 +405,6 @@ object Telegram {
                 is ChatTypeSecret -> Kind.Secret
                 is ChatTypeBasicGroup -> Kind.Group
                 is ChatTypeSupergroup -> if (type.isChannel) Kind.Channel else Kind.Group
-                else -> Kind.Group
             },
             userId = when (type) {
                 is ChatTypePrivate -> type.userId

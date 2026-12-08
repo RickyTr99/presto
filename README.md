@@ -3,14 +3,14 @@
 A Telegram client for **Android Auto**. Ready-made messages go with one tap ("On my way" to mom, "Leaving now" to a
 group), and your chats are there too, favorites first: listen to them and reply by voice.
 
-> [!WARNING]
-> Early development: nothing to install yet.
+> [!NOTE]
+> Early version: get the APK from the [releases](https://github.com/RickyTr99/presto/releases).
 
 ## How it works
 
 - On the **phone**: link your Telegram account (number, code, 2FA password if you have one), write your quick
-  messages and pick who gets each one, or let the car ask. Star your favorite chats. The Chats tab is a plain
-  client: read, write, dictate.
+  messages and pick who gets each one, or let the car ask. Pick your favorite chats and how many recent chats
+  the car shows. Presto isn't a full client on the phone: Telegram stays the app for that.
 - In the **car**: two tabs. *Messages* is a grid of buttons: a tap sends the message, from your own account
   (asking to confirm first is optional); a message without a fixed chat asks "To whom?", favorites first.
   *Chats* lists your conversations, favorites first: open one to see its last messages and answer with a quick

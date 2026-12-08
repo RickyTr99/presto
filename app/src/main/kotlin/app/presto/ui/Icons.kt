@@ -24,7 +24,6 @@ object Icons {
     val Plus = stroke("M12 5v14M5 12h14", width = 2.2f)
     val Send = stroke("M21 3L10 14M21 3l-7 18-4-7-7-4z")
     val Shield = stroke("M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z", "M8.5 12l2.5 2.5 4.5-5")
-    val Palette = stroke("M12 3a9 9 0 0 0 0 18c1.1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z", "M7.5 11.5h.01M10 7.5h.01M15 7.5h.01")
     val About = stroke("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 11v5M12 8v.01")
 
     // The link to Telegram.
