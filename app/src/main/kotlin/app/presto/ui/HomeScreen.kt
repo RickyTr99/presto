@@ -198,6 +198,7 @@ private fun SettingsPage(onHistory: () -> Unit) {
                 stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 text = stringResource(R.string.settings_license),
                 icon = Icons.About,
+                onClick = { shareLog(context) },
             ) {
                 TextButton(onClick = { uri.openUri(SOURCE_URL) }) { Text(stringResource(R.string.settings_source)) }
             }
@@ -308,4 +309,19 @@ private fun maskedPhone(phone: String): String {
     val digits = phone.filter(Char::isDigit)
     if (digits.length < 7) return "+$digits"
     return "+${digits.take(2)} ••• ••• ${digits.takeLast(4)}"
+}
+
+/**
+ * Shares Presto's own recent warnings and errors (Android lets an app read only its own log): the way to
+ * see why Android Auto failed without a computer. Opened by tapping the version.
+ */
+private fun shareLog(context: Context) {
+    val log = runCatching {
+        ProcessBuilder("logcat", "-d", "-v", "time", "-t", "300", "*:W").redirectErrorStream(true).start()
+            .inputStream.bufferedReader().readText()
+    }.getOrElse { it.toString() }
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_TEXT, "Presto ${BuildConfig.VERSION_NAME}\n\n${log.takeLast(60_000)}")
+    context.startActivity(android.content.Intent.createChooser(send, null))
 }
