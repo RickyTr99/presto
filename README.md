@@ -23,8 +23,17 @@ session stays on the phone.
 
 Presto is distributed as an APK from the GitHub releases, not from the Play Store. Android Auto 17 and later
 refuse sideloaded apps built with the Car App Library, even with **Unknown sources** on: Presto has to look as if it
-came from the Play Store. Install it with [KingInstaller](https://github.com/fcaronte/KingInstaller), which sets the
-Play Store as the installer, and install every update the same way. Then, in Android Auto:
+came from the Play Store. It does that by itself:
+
+1. download the APK from the [latest release](https://github.com/RickyTr99/presto/releases/latest) and install it;
+2. open Presto and tap **Activate** on the notice above the bar. Android asks once to allow installs from Presto,
+   then to update the app: Presto reinstalls itself with the Play Store as its installer, and the notice goes away.
+
+Updates come the same way, from Settings → **Update**. If **Activate** doesn't work on your phone (its installer
+ignores the requested installer), install Presto with [KingInstaller](https://github.com/fcaronte/KingInstaller)
+and Shizuku instead.
+
+Then, in Android Auto:
 
 1. Android Auto settings → tap **Version** ten times to enable developer settings;
 2. menu ⋮ → **Developer settings** → turn on **Unknown sources**.

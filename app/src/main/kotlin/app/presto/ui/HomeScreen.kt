@@ -77,6 +77,19 @@ import app.presto.BuildConfig
 import app.presto.messages.Backup
 import app.presto.messages.History
 import app.presto.Updates
+import app.presto.Installer
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.draw.shadow
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlin.math.roundToInt
 import android.widget.Toast
 import androidx.compose.material3.Button
 import androidx.compose.ui.platform.LocalUriHandler
@@ -167,6 +180,15 @@ fun HomeScreen() {
     BackHandler(enabled = tab != 0) { tab = 0 }
     val context = LocalContext.current
     LaunchedEffect(Unit) { Updates.check(context) }
+    // An install happens outside the app: on every return, see how Presto is installed now, and go on with
+    // an install that waited for the permission.
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(Unit) {
+        Installer.refresh(context)
+        scope.launch { Installer.resume(context) }
+        onPauseOrDispose {}
+    }
+    val fromPlayStore by Installer.fromPlayStore.collectAsStateWithLifecycle()
     val background = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxSize()) {
         StageBackground()
@@ -189,6 +211,13 @@ fun HomeScreen() {
             tab,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp),
         ) { tab = it }
+        AnimatedVisibility(
+            !fromPlayStore,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(start = 12.dp, end = 12.dp, bottom = 88.dp),
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+        ) { ActivateNotice() }
         PageOverlay(editing) { id -> EditorScreen(id, onClose = { editing = null }) }
         PageOverlay(history) { HistoryScreen(onBack = { history = false }) }
         PageOverlay(addFavorite) {
@@ -200,6 +229,45 @@ fun HomeScreen() {
                 onBack = { addFavorite = false },
             )
         }
+    }
+}
+
+/** Floats over the bar on every tab until Presto counts as installed by the Play Store (Installer.kt). */
+@Composable
+private fun ActivateNotice() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        Modifier.widthIn(max = 480.dp).fillMaxWidth()
+            .shadow(12.dp, shape)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Car, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+        }
+        Text(
+            stringResource(R.string.activate_notice),
+            Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Button(onClick = {
+            scope.launch {
+                if (!Installer.activate(context)) Toast.makeText(context, R.string.activate_failed, Toast.LENGTH_SHORT).show()
+            }
+        }) { Text(stringResource(R.string.activate)) }
     }
 }
 
@@ -217,6 +285,7 @@ private fun SettingsPage(onHistory: () -> Unit) {
     }
     val color = ThemeColor.picked ?: ThemeColor.resolve(settings.themeColor)
     val update by Updates.available.collectAsStateWithLifecycle()
+    val downloading by Installer.download.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var restoring by remember { mutableStateOf<Backup.Contents?>(null) }
     fun toast(text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -228,7 +297,7 @@ private fun SettingsPage(onHistory: () -> Unit) {
     }
     LazyColumn(
         Modifier.tabList(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = BarSpace),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = barSpace()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { PageTitle(stringResource(R.string.settings_title)) }
@@ -243,7 +312,27 @@ private fun SettingsPage(onHistory: () -> Unit) {
                     selected = true,
                     onClick = { uri.openUri(release.page) },
                 ) {
-                    Button(onClick = { uri.openUri(release.apk ?: release.page) }) { Text(stringResource(R.string.update_get)) }
+                    val progress = downloading
+                    if (progress != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LinearProgressIndicator(progress = { progress }, Modifier.width(56.dp))
+                            Text(
+                                "${(progress * 100).roundToInt()}%",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    } else {
+                        Button(onClick = {
+                            val apk = release.apk
+                            if (apk == null) {
+                                uri.openUri(release.page)
+                            } else {
+                                scope.launch { if (!Installer.update(context, apk)) toast(R.string.update_failed) }
+                            }
+                        }) { Text(stringResource(R.string.update_get)) }
+                    }
                 }
             }
             item { Spacer(Modifier.height(10.dp)) }

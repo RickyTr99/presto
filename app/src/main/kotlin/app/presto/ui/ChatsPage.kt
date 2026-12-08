@@ -85,7 +85,7 @@ fun ChatsPage(onAdd: () -> Unit) {
 
     LazyColumn(
         Modifier.tabList(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = BarSpace),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = barSpace()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { PageTitle(stringResource(R.string.chats_title)) }

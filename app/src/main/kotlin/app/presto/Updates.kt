@@ -13,7 +13,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Presto is installed from GitHub's releases (with KingInstaller), so nothing tells of a new one: this asks
+ * Presto is installed from GitHub's releases, so nothing tells of a new one: this asks
  * GitHub for the latest release, at most twice a day, when the app opens. Only the public API, no account.
  */
 object Updates {
@@ -30,6 +30,8 @@ object Updates {
 
     /** Asks GitHub, unless it did less than 12 hours ago (then the answer it had then). */
     suspend fun check(context: Context) {
+        // Releases are app.presto; a development build (app.presto.debug) is another app and can't update to them.
+        if (BuildConfig.BUILD_TYPE != "release") return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val json = if (now - prefs.getLong("checked", 0) < EVERY_MS) {

@@ -211,7 +211,7 @@
     <string name="editor_what">What</string>
     <string name="editor_text_after">Text after it</string>
     <string name="update_title">Presto %1$s</string>
-    <string name="update_get">Download</string>
+    <string name="update_get">Update</string>
     <string name="backup_title">Backup</string>
     <string name="backup_export">Export messages and favorites</string>
     <string name="backup_import">Import</string>
@@ -228,4 +228,8 @@
         <item quantity="one">%1$d favorite</item>
         <item quantity="other">%1$d favorites</item>
     </plurals>
+    <string name="update_failed">Download failed</string>
+    <string name="activate_notice">Not active in Android Auto</string>
+    <string name="activate">Activate</string>
+    <string name="activate_failed">The install didn\'t start</string>
 </resources>

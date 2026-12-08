@@ -43,6 +43,11 @@ object Icons {
     val Done = stroke("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M8 12.5l2.6 2.5L16 9.5")
     val Download = stroke("M12 4v11M7 10.5l5 5 5-5M5 20h14")
     val Upload = stroke("M12 16V5M7 9.5l5-5 5 5M5 20h14")
+    val Car = stroke(
+        "M5 16l1.6-5.2A2 2 0 0 1 8.5 9.4h7a2 2 0 0 1 1.9 1.4L19 16",
+        "M5.1 13h13.8a1.6 1.6 0 0 1 1.6 1.6v1.8a1.6 1.6 0 0 1-1.6 1.6H5.1a1.6 1.6 0 0 1-1.6-1.6v-1.8A1.6 1.6 0 0 1 5.1 13z",
+        "M7.5 18v1.5M16.5 18v1.5",
+    )
     val Clock = stroke("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 7v5l3 2")
 
     private val quick = QuickIcon.entries.associateWith { stroke(it.path) }

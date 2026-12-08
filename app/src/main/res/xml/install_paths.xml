@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The APK handed to the system's installer (Installer.kt): Presto's own, or a downloaded update. -->
+<paths>
+    <cache-path name="install" path="install/" />
+</paths>

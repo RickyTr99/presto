@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- The pending sends' job stays scheduled across a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Presto installs itself and its updates with the Play Store as installer (Installer.kt). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".PrestoApp"
@@ -28,8 +30,8 @@
         </activity>
 
         <!-- Android Auto: quick messages and chats. Category MESSAGING (templated messaging, in beta).
-             Android Auto 17 refuses Car App Library apps installed from an APK, even with "Unknown
-             sources" on: Presto must be installed with KingInstaller (see the README). -->
+             Android Auto 17 refuses Car App Library apps not installed by the Play Store, even with
+             "Unknown sources" on: Presto reinstalls itself as such (Installer.kt). -->
         <service
             android:name=".car.PrestoCarAppService"
             android:exported="true">
@@ -44,6 +46,16 @@
             android:name=".messages.OutboxJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/install_paths" />
+        </provider>
 
         <meta-data
             android:name="com.google.android.gms.car.application"
