@@ -2,12 +2,16 @@ package app.presto.ui
 
 import android.Manifest
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -79,6 +83,59 @@ import app.presto.Settings
 import app.presto.ui.theme.FixedPalettes
 import app.presto.ui.theme.ThemeColor
 
+/** Whether this tab's page is the one showing: the hidden ones stay composed and must leave Back alone. */
+val LocalTabShown = staticCompositionLocalOf { true }
+
+/**
+ * The tabs' pages, kept alive once built (the others are built just after the first frame), so a tap only moves
+ * layers: nothing is composed again. Only the current page is placed, so the hidden ones neither draw nor take
+ * touches. The new page fades in from the side the bar's pill is heading to; the old one fades out under it.
+ */
+@Composable
+private fun TabPages(current: Int, count: Int, page: @Composable (Int) -> Unit) {
+    val built = remember { mutableStateListOf(current) }
+    if (current !in built) built += current
+    LaunchedEffect(Unit) {
+        withFrameNanos {}
+        (0 until count).forEach { if (it !in built) built += it }
+    }
+    // The page being left and the progress of the switch, read only while placing and drawing.
+    val state = remember { object { var from = current; var to = current } }
+    var progress by remember { mutableFloatStateOf(1f) }
+    if (state.to != current) {
+        state.from = state.to
+        state.to = current
+        progress = 0f
+    }
+    LaunchedEffect(current) {
+        animate(progress, 1f, animationSpec = tween(380, easing = SpringEasing)) { value, _ -> progress = value }
+    }
+    val shift = with(LocalDensity.current) { 28.dp.toPx() }
+    built.forEach { index ->
+        key(index) {
+            Box(
+                Modifier.fillMaxSize().layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) {
+                        val p = progress
+                        val entering = index == state.to
+                        if (entering || (index == state.from && p < 1f)) {
+                            placeable.placeWithLayer(0, 0, zIndex = if (entering) 1f else 0f) {
+                                if (entering) {
+                                    alpha = (p / 0.6f).coerceAtMost(1f)
+                                    translationX = (if (state.to > state.from) 1 else -1) * shift * (1f - p)
+                                } else {
+                                    alpha = 1f - (p / 0.3f).coerceAtMost(1f)
+                                }
+                            }
+                        }
+                    }
+                },
+            ) { CompositionLocalProvider(LocalTabShown provides (index == current)) { page(index) } }
+        }
+    }
+}
+
 /** The phone's three tabs, the quick messages, the chats and the settings, and the pages they open. */
 @Composable
 fun HomeScreen() {
@@ -95,18 +152,8 @@ fun HomeScreen() {
     // Back from the other tabs goes to the first one; registered first, so the pages' own handlers win.
     BackHandler(enabled = tab != 0) { tab = 0 }
     val background = MaterialTheme.colorScheme.background
-    val shift = with(LocalDensity.current) { 28.dp.roundToPx() }
     Box(Modifier.fillMaxSize().background(background)) {
-        // The next page comes in from the side the pill is heading to; the old one just fades.
-        AnimatedContent(
-            targetState = tab,
-            transitionSpec = {
-                val side = if (targetState > initialState) 1 else -1
-                (fadeIn(tween(260)) + slideInHorizontally(tween(420, easing = SpringEasing)) { side * shift }) togetherWith
-                    fadeOut(tween(120))
-            },
-            label = "page",
-        ) { page ->
+        TabPages(tab, tabs.size) { page ->
             when (page) {
                 0 -> MessagesPage(onOpen = { editing = it }, onNew = { editing = 0L })
                 1 -> ChatsPage(onOpen = { chat = it })

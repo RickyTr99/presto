@@ -8,9 +8,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -141,49 +138,45 @@ class BarTab(val label: String, val icon: ImageVector, val selectedIcon: ImageVe
 val SpringEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * The floating bar (MyShelf's, with HairStudio's tonal pill): each tab is its icon over its name, and a pill in the
+ * DroidNux's floating rounded bar, with MyShelf's motion: each tab is its icon over its name, and a tonal pill in the
  * accent color sits behind the current one. On a change the pill slides to the new tab and stretches a little
- * halfway, more the farther it goes; it moves in the draw layer only, so the bar never lays out again.
+ * halfway, more the farther it goes; it moves in the draw layer only, so the bar never recomposes or lays out again.
  */
 @Composable
 fun BottomBar(tabs: List<BarTab>, current: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
-    val height = 56.dp
-    val gap = 4.dp
-    val pillShape = RoundedCornerShape(18.dp)
+    val item = 88.dp
+    val height = 52.dp
+    val pillShape = RoundedCornerShape(height / 2)
+    val barShape = RoundedCornerShape(36.dp)
     // Where the pill is, in tabs, and where its slide started: the stretch peaks halfway between the two.
     val position = remember { Animatable(current.toFloat()) }
-    var from by remember { mutableFloatStateOf(current.toFloat()) }
+    val from = remember { floatArrayOf(current.toFloat()) }
     LaunchedEffect(current) {
-        from = position.value
+        from[0] = position.value
         position.animateTo(current.toFloat(), tween(420, easing = SpringEasing))
     }
+    val step = with(LocalDensity.current) { item.toPx() }
     Box(
-        modifier.widthIn(max = 380.dp).fillMaxWidth().padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(24.dp))
+        modifier.clip(barShape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             // A key's edge: a hairline brighter on top, instead of a shadow.
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(24.dp))
-            .padding(6.dp),
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.04f))), barShape)
+            .padding(5.dp),
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val item = (maxWidth - gap * (tabs.size - 1)) / tabs.size
-            val step = with(LocalDensity.current) { (item + gap).toPx() }
-            Box(
-                Modifier.size(item, height)
-                    .graphicsLayer {
-                        val distance = abs(current - from)
-                        val progress = if (distance == 0f) 1f else (abs(position.value - from) / distance).coerceIn(0f, 1f)
-                        translationX = position.value * step
-                        scaleX = 1f + min(0.3f, distance * 0.1f) * sin(PI.toFloat() * progress)
-                    }
-                    .clip(pillShape)
-                    .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.32f), accent.copy(alpha = 0.2f))))
-                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)), pillShape),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                tabs.forEachIndexed { index, tab -> BarItem(tab, index == current, Modifier.size(item, height)) { onSelect(index) } }
-            }
+        Box(
+            Modifier.size(item, height)
+                .graphicsLayer {
+                    val distance = abs(current - from[0])
+                    val progress = if (distance == 0f) 1f else (abs(position.value - from[0]) / distance).coerceIn(0f, 1f)
+                    translationX = position.value * step
+                    scaleX = 1f + min(0.3f, distance * 0.1f) * sin(PI.toFloat() * progress)
+                }
+                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.32f), accent.copy(alpha = 0.2f))), pillShape)
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)), pillShape),
+        )
+        Row {
+            tabs.forEachIndexed { index, tab -> BarItem(tab, index == current, Modifier.size(item, height)) { onSelect(index) } }
         }
     }
 }
@@ -206,9 +199,9 @@ private fun BarItem(tab: BarTab, selected: Boolean, modifier: Modifier, onClick:
                 scaleY = scale
             },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = color, modifier = Modifier.size(24.dp))
+        Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = color, modifier = Modifier.size(22.dp))
         Text(
             tab.label,
             color = color,

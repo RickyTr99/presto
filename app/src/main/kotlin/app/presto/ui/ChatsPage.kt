@@ -72,11 +72,9 @@ fun ChatsPage(onOpen: (Long) -> Unit) {
         val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
         if (!searching || words.isEmpty()) chats else chats.filter { chat -> words.all { it in chat.title.lowercase() } }
     }
-    if (searching) {
-        BackHandler {
-            searching = false
-            query = ""
-        }
+    BackHandler(enabled = searching && LocalTabShown.current) {
+        searching = false
+        query = ""
     }
 
     LazyColumn(

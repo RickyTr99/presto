@@ -71,6 +71,9 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            // Not debuggable: ART then compiles the app as in a release, and Compose stops lagging on touch.
+            // Nobody attaches a debugger to it; the log shared from the settings doesn't need it.
+            isDebuggable = false
             if (gitCommit.isNotEmpty()) versionNameSuffix = "+$gitCommit"
         }
         release {
