@@ -113,8 +113,8 @@ fun ChatPicker(onPick: (Telegram.ChatInfo) -> Unit, onBack: () -> Unit) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
             LazyColumn(
-                Modifier.fadeTop(0.dp, ListFade),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ListFade, bottom = 24.dp),
+                Modifier.fadeTop(0.dp, ListFade, BottomFade),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ListFade, bottom = BottomFade),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (shown.isEmpty()) {

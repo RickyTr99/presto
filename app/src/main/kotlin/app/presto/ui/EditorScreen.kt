@@ -174,7 +174,7 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
             Button(onClick = ::save, enabled = canSave) { Text(stringResource(R.string.editor_save)) }
         }
         Column(
-            Modifier.weight(1f).fadeTop(0.dp, ListFade).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.weight(1f).fadeTop(0.dp, ListFade, BottomFade).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Spacer(Modifier.height(ListFade - 8.dp))
@@ -210,7 +210,7 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             FieldLabel(stringResource(R.string.editor_icon))
             IconGrid(icon) { icon = it }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(BottomFade))
         }
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),

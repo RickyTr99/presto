@@ -135,8 +135,9 @@ fun MessagesPage(onOpen: (Long) -> Unit, onNew: () -> Unit) {
     var fabWide by remember { mutableStateOf(true) }
     val scrollWatch = remember {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -2f) fabWide = false else if (available.y > 2f) fabWide = true
+            // What the list really scrolled, not the swipe: a list too short to move leaves it as it is.
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y < -2f) fabWide = false else if (consumed.y > 2f) fabWide = true
                 return Offset.Zero
             }
         }

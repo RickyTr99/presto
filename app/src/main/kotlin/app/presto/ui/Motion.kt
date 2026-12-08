@@ -61,10 +61,10 @@ fun PageOverlay(visible: Boolean, content: @Composable () -> Unit) =
     PageOverlay(if (visible) Unit else null) { content() }
 
 /**
- * Fades what scrolls out of the top: transparent above [start], solid from [start] + [length]. It fades the
- * content itself, so the stage light behind shows through.
+ * Fades what scrolls out of the top: transparent above [start], solid from [start] + [length]; and, with
+ * [bottom], out of the bottom edge the same way. It fades the content itself, so the stage light behind shows through.
  */
-fun Modifier.fadeTop(start: Dp, length: Dp): Modifier =
+fun Modifier.fadeTop(start: Dp, length: Dp, bottom: Dp = 0.dp): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val from = start.toPx()
@@ -72,6 +72,12 @@ fun Modifier.fadeTop(start: Dp, length: Dp): Modifier =
             Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = from, endY = from + length.toPx()),
             blendMode = BlendMode.DstIn,
         )
+        if (bottom > 0.dp) {
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - bottom.toPx(), endY = size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
     }
 
 /** The status bar's height, for the tab pages whose lists scroll under it. */
@@ -88,6 +94,9 @@ fun Modifier.tabList(): Modifier =
 /** How long the fade at a list's top is: under the status bar, and under a full page's top bar. */
 val TopFade = 24.dp
 val ListFade = 14.dp
+
+/** How long the fade at the bottom of a full page's list is (the tabs have theirs under the bar). */
+val BottomFade = 24.dp
 
 /** A pressable thing's touch: its interactions, its ripple, and how far it sinks while held. */
 class Press(val source: MutableInteractionSource, val indication: Indication?, scale: State<Float>) {
