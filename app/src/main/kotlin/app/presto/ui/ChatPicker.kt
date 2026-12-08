@@ -105,7 +105,7 @@ fun ChatPicker(onPick: (Telegram.ChatInfo) -> Unit, onBack: () -> Unit) {
         PrestoTextField(
             query,
             { query = it },
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
             placeholder = stringResource(R.string.picker_search),
             leading = { Icon(Icons.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         )
@@ -113,7 +113,8 @@ fun ChatPicker(onPick: (Telegram.ChatInfo) -> Unit, onBack: () -> Unit) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                Modifier.fadeTop(0.dp, ListFade),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ListFade, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (shown.isEmpty()) {
@@ -137,9 +138,10 @@ fun ChatPicker(onPick: (Telegram.ChatInfo) -> Unit, onBack: () -> Unit) {
 @Composable
 private fun ChatRow(chat: Telegram.ChatInfo, me: Telegram.Account?, onClick: () -> Unit) {
     val title = chatTitle(chat, me)
+    val press = rememberPress()
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).pressScale(press).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .pressClick(press, onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

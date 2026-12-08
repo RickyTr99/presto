@@ -37,6 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,7 +72,7 @@ fun PageTitle(title: String) {
         color = MaterialTheme.colorScheme.onSurface,
         fontSize = 32.sp,
         fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(horizontal = 4.dp),
+        modifier = Modifier.entrance().padding(horizontal = 4.dp),
     )
 }
 
@@ -127,10 +131,22 @@ fun MessagesPage(onOpen: (Long) -> Unit, onNew: () -> Unit) {
     val reorder = remember { Reorder() }
     reorder.saved = remember(messages) { messages.map { it.id } }
 
-    Box(Modifier.fillMaxSize()) {
+    // "New" shrinks to its "+" while the list goes down, and comes back as soon as it goes up.
+    var fabWide by remember { mutableStateOf(true) }
+    val scrollWatch = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -2f) fabWide = false else if (available.y > 2f) fabWide = true
+                return Offset.Zero
+            }
+        }
+    }
+    val fabPress = rememberPress(0.92f)
+
+    Box(Modifier.fillMaxSize().nestedScroll(scrollWatch)) {
         LazyColumn(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = BarSpace + 72.dp),
+            Modifier.tabList(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = BarSpace + 72.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item { PageTitle(stringResource(R.string.messages_title)) }
@@ -159,12 +175,14 @@ fun MessagesPage(onOpen: (Long) -> Unit, onNew: () -> Unit) {
         }
         ExtendedFloatingActionButton(
             onClick = onNew,
-            icon = { Icon(Icons.Plus, null) },
+            icon = { Icon(Icons.Plus, stringResource(R.string.messages_new)) },
             text = { Text(stringResource(R.string.messages_new)) },
+            expanded = fabWide,
+            interactionSource = fabPress.source,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(end = 20.dp, bottom = BarSpace),
+                .padding(end = 20.dp, bottom = BarSpace).pressScale(fabPress),
         )
     }
 }
@@ -172,7 +190,7 @@ fun MessagesPage(onOpen: (Long) -> Unit, onNew: () -> Unit) {
 @Composable
 private fun EmptyCard() {
     Row(
-        Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(20.dp),
+        Modifier.entrance().fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -213,11 +231,14 @@ private fun MessageRow(
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         reorder.start(message.id, height + gap)
     }
+    val press = rememberPress()
     Row(
         modifier
+            .entrance()
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .onSizeChanged { height = it.height }
+            .pressScale(press)
             .then(if (dragging) Modifier.shadow(8.dp, RowShape) else Modifier)
             .clip(RowShape)
             .background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
@@ -232,7 +253,7 @@ private fun MessageRow(
                     onDragCancel = reorder::end,
                 )
             }
-            .clickable(onClick = onClick)
+            .pressClick(press, onClick)
             .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

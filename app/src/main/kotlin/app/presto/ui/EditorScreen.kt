@@ -40,6 +40,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -118,12 +127,33 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
         onClose()
     }
 
+    // A send that went through: the button turns the theme color with a check for a moment.
+    var sentAt by remember { mutableLongStateOf(0L) }
+    val justSent = sentAt != 0L
+    LaunchedEffect(sentAt) {
+        if (sentAt != 0L) {
+            delay(1800)
+            sentAt = 0L
+        }
+    }
+    val sendColor by animateColorAsState(
+        if (justSent) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        tween(if (justSent) 160 else 600),
+        label = "sent",
+    )
+    val sendPop by animateFloatAsState(
+        if (justSent) 1f else 0f,
+        if (justSent) spring(dampingRatio = 0.45f, stiffness = 500f) else tween(300),
+        label = "pop",
+    )
+
     fun sendNow() {
         sending = true
         val to = edited.chatTitle
         Sender.launch {
             val result = Sender.send(edited, fromCar = false)
             sending = false
+            if (result == Telegram.SendResult.Sent) sentAt = System.currentTimeMillis()
             val message = when (result) {
                 Telegram.SendResult.Sent -> resources.getString(R.string.sent_to, to)
                 is Telegram.SendResult.Pending -> resources.getString(R.string.sent_pending)
@@ -144,10 +174,10 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
             Button(onClick = ::save, enabled = canSave) { Text(stringResource(R.string.editor_save)) }
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.weight(1f).fadeTop(0.dp, ListFade).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(ListFade - 8.dp))
             FieldLabel(stringResource(R.string.editor_to))
             TwoWay(pickInCar, R.string.editor_fixed_chat, R.string.editor_pick_in_car) { pickInCar = it }
             if (pickInCar) FavoritesRow() else RecipientRow(title, chat) { picking = true }
@@ -189,10 +219,23 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
         ) {
             OutlinedButton(
                 onClick = { dialog = Dialog.Send },
-                enabled = canSave && !pickInCar && !sending,
-                modifier = Modifier.weight(1f).height(52.dp),
+                enabled = canSave && !pickInCar && !sending && !justSent,
+                modifier = Modifier.weight(1f).height(52.dp).graphicsLayer {
+                    scaleX = 1f + sendPop * 0.03f
+                    scaleY = 1f + sendPop * 0.03f
+                },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = sendColor,
+                    disabledContainerColor = sendColor,
+                    disabledContentColor = if (justSent) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                ),
             ) {
-                if (sending) {
+                if (justSent) {
+                    Icon(Icons.Done, null, Modifier.size(20.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.car_sent), fontSize = 15.sp)
+                } else if (sending) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {
                     Icon(Icons.Send, null, Modifier.size(20.dp))
@@ -241,7 +284,7 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
         )
     }
 
-    if (picking) {
+    PageOverlay(picking) {
         ChatPicker(
             onPick = {
                 chatId = it.id
@@ -273,9 +316,10 @@ private fun ConfirmDialog(title: String, confirm: String, onConfirm: () -> Unit,
 
 @Composable
 private fun RecipientRow(title: String, chat: Telegram.ChatInfo?, onClick: () -> Unit) {
+    val press = rememberPress()
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).pressScale(press).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .pressClick(press, onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

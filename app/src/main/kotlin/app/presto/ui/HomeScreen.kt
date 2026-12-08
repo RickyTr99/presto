@@ -97,6 +97,9 @@ val LocalTabShown = staticCompositionLocalOf { true }
 @Composable
 private fun TabPages(current: Int, count: Int, page: @Composable (Int) -> Unit) {
     val built = remember { mutableStateListOf(current) }
+    // Only the page shown when the app opens has its rows rise in.
+    val first = remember { current }
+    val entrance = remember { Entrance() }
     if (current !in built) built += current
     LaunchedEffect(Unit) {
         withFrameNanos {}
@@ -136,7 +139,12 @@ private fun TabPages(current: Int, count: Int, page: @Composable (Int) -> Unit) 
                             }
                         }
                     },
-                ) { CompositionLocalProvider(LocalTabShown provides (index == current)) { page(index) } }
+                ) {
+                    CompositionLocalProvider(
+                        LocalTabShown provides (index == current),
+                        LocalEntrance provides entrance.takeIf { index == first },
+                    ) { page(index) }
+                }
             }
         }
     }
@@ -181,9 +189,9 @@ fun HomeScreen() {
             tab,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp),
         ) { tab = it }
-        editing?.let { id -> EditorScreen(id, onClose = { editing = null }) }
-        if (history) HistoryScreen(onBack = { history = false })
-        if (addFavorite) {
+        PageOverlay(editing) { id -> EditorScreen(id, onClose = { editing = null }) }
+        PageOverlay(history) { HistoryScreen(onBack = { history = false }) }
+        PageOverlay(addFavorite) {
             ChatPicker(
                 onPick = { chat ->
                     if (!Favorites.contains(chat.id)) Favorites.toggle(chat.id, chat.title)
@@ -219,8 +227,8 @@ private fun SettingsPage(onHistory: () -> Unit) {
         if (uri != null) scope.launch { Backup.read(context, uri)?.let { restoring = it } ?: toast(R.string.backup_unreadable) }
     }
     LazyColumn(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = BarSpace),
+        Modifier.tabList(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = BarSpace),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { PageTitle(stringResource(R.string.settings_title)) }
@@ -248,7 +256,7 @@ private fun SettingsPage(onHistory: () -> Unit) {
         item { SectionHeader(stringResource(R.string.settings_appearance)) }
         item {
             Column(
-                Modifier.fillMaxWidth().clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
+                Modifier.entrance().fillMaxWidth().clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -400,7 +408,7 @@ private fun AccountRow() {
     val scope = rememberCoroutineScope()
     val name = account?.name ?: ""
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
+        Modifier.entrance().fillMaxWidth().heightIn(min = 64.dp).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

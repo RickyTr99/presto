@@ -1,5 +1,22 @@
 package app.presto.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector2D
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -67,8 +84,8 @@ fun ChatsPage(onAdd: () -> Unit) {
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 24.dp, bottom = BarSpace),
+        Modifier.tabList(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = BarSpace),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { PageTitle(stringResource(R.string.chats_title)) }
@@ -78,31 +95,27 @@ fun ChatsPage(onAdd: () -> Unit) {
         // Four a row, in a card of their own tinted with the theme color, so they stand apart from the
         // settings below; the last cell after the favorites adds one.
         item(key = "favorites") {
-            val cells = favorites.map<Favorite, Favorite?> { it } + null
             val primary = MaterialTheme.colorScheme.primary
-            Column(
-                Modifier.fillMaxWidth()
+            val keys = favorites.map<Favorite, Any> { it.chatId } + AddKey
+            val byChat = favorites.associateBy { it.chatId }
+            Box(
+                Modifier.entrance()
+                    .fillMaxWidth()
+                    .animateContentSize(tween(380, easing = SpringEasing))
                     .clip(CardShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .background(primary.copy(alpha = 0.08f))
                     .border(1.dp, primary.copy(alpha = 0.22f), CardShape)
                     .padding(horizontal = 6.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                cells.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth()) {
-                        row.forEach { favorite ->
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                                if (favorite == null) {
-                                    AddBubble(onAdd)
-                                } else {
-                                    val chat = byId[favorite.chatId]
-                                    val title = chat?.let { chatTitle(it, me) } ?: favorite.title
-                                    FavoriteBubble(favorite, title, chat, favorites.indexOf(favorite), favorites.size)
-                                }
-                            }
-                        }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                AnimatedGrid(keys, columns = 4, rowGap = 8.dp) { key ->
+                    val favorite = byChat[key]
+                    if (favorite == null) {
+                        AddBubble(onAdd)
+                    } else {
+                        val chat = byId[favorite.chatId]
+                        val title = chat?.let { chatTitle(it, me) } ?: favorite.title
+                        FavoriteBubble(favorite, title, chat, favorites.indexOf(favorite), favorites.size)
                     }
                 }
             }
@@ -126,6 +139,57 @@ fun ChatsPage(onAdd: () -> Unit) {
                 onClick = { update(settings.copy(hideMuted = !settings.hideMuted)) },
             ) {
                 Switch(checked = settings.hideMuted, onCheckedChange = { update(settings.copy(hideMuted = it)) })
+            }
+        }
+    }
+}
+
+private const val AddKey = "add"
+
+/**
+ * Cells [columns] a row that glide to their new place when the order changes (moved, added, taken off), and
+ * grow in when new. Each cell keeps its state by its key.
+ */
+@Composable
+private fun AnimatedGrid(keys: List<Any>, columns: Int, rowGap: Dp, cell: @Composable (Any) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val spots = remember { mutableMapOf<Any, Animatable<IntOffset, AnimationVector2D>>() }
+    // Cells there from the start just appear; the ones added later grow in.
+    val shown = remember { object { var keys: Set<Any>? = null } }
+    val before = shown.keys
+    SideEffect { shown.keys = keys.toSet() }
+    Layout(
+        content = {
+            keys.forEach { key ->
+                key(key) {
+                    val grow = remember { Animatable(if (before == null || key in before) 1f else 0f) }
+                    LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 400f)) }
+                    Box(
+                        Modifier.layoutId(key).graphicsLayer {
+                            alpha = grow.value.coerceIn(0f, 1f)
+                            scaleX = 0.6f + 0.4f * grow.value
+                            scaleY = 0.6f + 0.4f * grow.value
+                        },
+                        contentAlignment = Alignment.TopCenter,
+                    ) { cell(key) }
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth / columns
+        val placeables = measurables.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
+        val rows = placeables.chunked(columns).map { row -> row.maxOf { it.height } }
+        val gap = rowGap.roundToPx()
+        spots.keys.retainAll(keys.toSet())
+        layout(constraints.maxWidth, rows.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            placeables.forEachIndexed { index, placeable ->
+                val column = index % columns
+                if (index > 0 && column == 0) y += rows[index / columns - 1] + gap
+                val target = IntOffset(column * width, y)
+                val spot = spots.getOrPut(measurables[index].layoutId!!) { Animatable(target, IntOffset.VectorConverter) }
+                if (spot.targetValue != target) scope.launch { spot.animateTo(target, tween(380, easing = SpringEasing)) }
+                placeable.place(spot.value)
             }
         }
     }
@@ -186,8 +250,9 @@ private fun Bubble(
     onClick: () -> Unit,
     photo: @Composable () -> Unit,
 ) {
+    val press = rememberPress(0.9f)
     Column(
-        Modifier.clip(RowShape).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 4.dp),
+        Modifier.pressScale(press).clip(RowShape).pressClick(press, onClick).padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

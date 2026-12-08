@@ -52,7 +52,8 @@ fun HistoryScreen(onBack: () -> Unit) {
             if (history.isNotEmpty()) TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.history_clear)) }
         }
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            Modifier.fadeTop(0.dp, ListFade),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ListFade, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (history.isEmpty()) {
@@ -99,7 +100,7 @@ fun HistoryRow(entry: SentEntry) {
     }
     val where = stringResource(if (entry.fromCar) R.string.history_from_car else R.string.history_from_phone)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
+        Modifier.entrance().fillMaxWidth().heightIn(min = 64.dp).clip(RowShape).background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

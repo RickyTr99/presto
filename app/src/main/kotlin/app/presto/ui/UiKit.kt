@@ -73,7 +73,7 @@ val CardShape = RoundedCornerShape(20.dp)
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
-        modifier = modifier.padding(horizontal = 4.dp),
+        modifier = modifier.entrance().padding(horizontal = 4.dp),
         color = MaterialTheme.colorScheme.primary,
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
@@ -97,13 +97,16 @@ fun InfoRow(
         if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         label = "row",
     )
+    val press = rememberPress()
     Row(
         modifier = modifier
+            .entrance()
             .fillMaxWidth()
             .heightIn(min = 64.dp)
+            .then(if (onClick != null) Modifier.pressScale(press) else Modifier)
             .clip(RowShape)
             .background(background)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.pressClick(press, onClick) else Modifier)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
