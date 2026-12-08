@@ -83,7 +83,7 @@ Without them the app asks for keys before the phone number.
 - [TDLib](https://github.com/tdlib/td), Boost Software License 1.0
 - [tdl-coroutines](https://github.com/g000sha256/tdl-coroutines), Apache-2.0
 - [Android for Cars App Library](https://developer.android.com/jetpack/androidx/releases/car-app) and Jetpack, Apache-2.0
-- [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) (OFL) in the banner
+- [Outfit](https://github.com/Outfitio/Outfit-Fonts) (OFL) in the banner
 
 ## License
 
