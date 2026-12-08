@@ -23,15 +23,15 @@
             </intent-filter>
         </activity>
 
-        <!-- Android Auto: quick messages and chats. Category MESSAGING (templated messaging, still in
-             beta: the Play Store doesn't take it yet; Presto is an APK from GitHub): Android Auto shows
-             it with "Unknown sources" on in its developer settings. -->
+        <!-- Android Auto: quick messages and chats. Category IOT, not MESSAGING: Android Auto doesn't
+             open a sideloaded templated messaging app (it showed its own messages view, or nothing).
+             An APK from GitHub shows up with "Unknown sources" on in its developer settings. -->
         <service
             android:name=".car.PrestoCarAppService"
             android:exported="true">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.MESSAGING" />
+                <category android:name="androidx.car.app.category.IOT" />
             </intent-filter>
         </service>
 

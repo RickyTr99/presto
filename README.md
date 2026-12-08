@@ -13,18 +13,16 @@ group), and your chats are there too, favorites first: listen to them and reply 
   client: read, write, dictate.
 - In the **car**: two tabs. *Messages* is a grid of buttons: a tap sends the message, from your own account
   (asking to confirm first is optional); a message without a fixed chat asks "To whom?", favorites first.
-  *Chats* lists your conversations, favorites first: Android Auto reads them aloud and takes your reply by voice;
-  parked, you can also type. Notifications of incoming messages for the car are optional (Telegram's own app
-  notifies too).
+  *Chats* lists your conversations, favorites first: open one to see its last messages and answer with a quick
+  message, or type while parked.
 
 Presto talks to Telegram with [TDLib](https://github.com/tdlib/td), Telegram's own library. There is no server: your
 session stays on the phone.
 
 ## Installing on Android Auto
 
-Presto is distributed as an APK from the GitHub releases, not from the Play Store (it uses Android Auto's templated
-messaging, still in beta, which the Play Store doesn't take yet). Android Auto only shows apps from the Play Store
-unless you turn on **Unknown sources**:
+Presto is distributed as an APK from the GitHub releases, not from the Play Store. Android Auto only shows apps from
+the Play Store unless you turn on **Unknown sources**:
 
 1. Android Auto settings → tap **Version** ten times to enable developer settings;
 2. menu ⋮ → **Developer settings** → turn on **Unknown sources**.
