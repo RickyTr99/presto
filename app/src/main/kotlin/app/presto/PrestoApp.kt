@@ -2,9 +2,10 @@ package app.presto
 
 import android.app.Application
 import app.presto.chats.Favorites
-import app.presto.chats.Notifier
 import app.presto.messages.History
 import app.presto.messages.Messages
+import app.presto.messages.Outbox
+import app.presto.messages.Sender
 import app.presto.telegram.Telegram
 
 /**
@@ -18,6 +19,7 @@ class PrestoApp : Application() {
         History.start(this)
         Favorites.start(this)
         Telegram.start(this)
-        Notifier.start(this)
+        Sender.start(this)
+        Outbox.start(this)
     }
 }

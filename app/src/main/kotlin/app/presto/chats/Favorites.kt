@@ -22,13 +22,34 @@ object Favorites {
         store = JsonStore(
             context.applicationContext,
             "favorites.json",
-            read = { Favorite(it.getLong("chatId"), it.optString("title")) },
-            write = { JSONObject().put("chatId", it.chatId).put("title", it.title) },
+            read = ::fromJson,
+            write = ::toJson,
         )
         _list.value = store.load()
     }
 
     fun contains(chatId: Long) = _list.value.any { it.chatId == chatId }
+
+    /** Moves [chatId] [by] places (negative: earlier), within the list. */
+    fun move(chatId: Long, by: Int) {
+        _list.update { list ->
+            val from = list.indexOfFirst { it.chatId == chatId }
+            if (from < 0) return@update list
+            val to = (from + by).coerceIn(0, list.lastIndex)
+            list.toMutableList().apply { add(to, removeAt(from)) }
+        }
+        store.save(_list.value)
+    }
+
+    /** The whole list at once, from a backup. */
+    fun replace(list: List<Favorite>) {
+        _list.value = list.distinctBy { it.chatId }
+        store.save(_list.value)
+    }
+
+    fun toJson(favorite: Favorite): JSONObject = JSONObject().put("chatId", favorite.chatId).put("title", favorite.title)
+
+    fun fromJson(json: JSONObject) = Favorite(json.getLong("chatId"), json.optString("title"))
 
     /** Stars [chatId] at the end of the list, or takes it off. */
     fun toggle(chatId: Long, title: String) {

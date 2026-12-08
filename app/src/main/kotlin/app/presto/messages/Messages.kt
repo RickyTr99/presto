@@ -27,6 +27,8 @@ data class QuickMessage(
     /** A short name for the car; empty = the text. */
     val label: String,
     val icon: QuickIcon,
+    /** Sends where the phone is (then [text], if any) instead of only the text. */
+    val location: Boolean = false,
 ) {
     val carLabel: String get() = label.ifBlank { text }
 
@@ -46,6 +48,9 @@ data class SentEntry(
     val outcome: Outcome,
     /** Telegram's error, when it failed. */
     val error: String = "",
+    /** While it is [Outcome.Pending]: the chat and the temporary id Telegram gave it, for the [Outbox]. */
+    val chatId: Long = 0,
+    val messageId: Long = 0,
 ) {
     enum class Outcome { Sent, Pending, Failed }
 }
@@ -88,25 +93,30 @@ object Messages {
         store = JsonStore(
             context.applicationContext,
             "messages.json",
-            read = {
-                QuickMessage(
-                    id = it.getLong("id"),
-                    chatId = it.getLong("chatId"),
-                    chatTitle = it.optString("chatTitle"),
-                    text = it.optString("text"),
-                    label = it.optString("label"),
-                    icon = QuickIcon.of(it.optString("icon")),
-                )
-            },
-            write = {
-                JSONObject().put("id", it.id).put("chatId", it.chatId).put("chatTitle", it.chatTitle)
-                    .put("text", it.text).put("label", it.label).put("icon", it.icon.name)
-            },
+            read = ::fromJson,
+            write = ::toJson,
         )
         _list.value = store.load()
     }
 
     fun get(id: Long): QuickMessage? = _list.value.firstOrNull { it.id == id }
+
+    fun fromJson(json: JSONObject) = QuickMessage(
+        id = json.getLong("id"),
+        chatId = json.getLong("chatId"),
+        chatTitle = json.optString("chatTitle"),
+        text = json.optString("text"),
+        label = json.optString("label"),
+        icon = QuickIcon.of(json.optString("icon")),
+        location = json.optBoolean("location"),
+    )
+
+    fun toJson(message: QuickMessage): JSONObject = JSONObject().put("id", message.id).put("chatId", message.chatId)
+        .put("chatTitle", message.chatTitle).put("text", message.text).put("label", message.label)
+        .put("icon", message.icon.name).put("location", message.location)
+
+    /** The whole list at once, from a backup. */
+    fun replace(list: List<QuickMessage>) = change { list.distinctBy { it.id } }
 
     /** Adds [message] at the end, or replaces the one with its id. Returns the saved one. */
     fun save(message: QuickMessage): QuickMessage {
@@ -156,11 +166,14 @@ object History {
                     fromCar = it.optBoolean("fromCar"),
                     outcome = runCatching { SentEntry.Outcome.valueOf(it.optString("outcome")) }.getOrDefault(SentEntry.Outcome.Sent),
                     error = it.optString("error"),
+                    chatId = it.optLong("chatId"),
+                    messageId = it.optLong("messageId"),
                 )
             },
             write = {
                 JSONObject().put("time", it.time).put("chatTitle", it.chatTitle).put("text", it.text)
                     .put("fromCar", it.fromCar).put("outcome", it.outcome.name).put("error", it.error)
+                    .put("chatId", it.chatId).put("messageId", it.messageId)
             },
         )
         _list.value = store.load()
@@ -168,6 +181,21 @@ object History {
 
     fun add(entry: SentEntry) {
         _list.update { (listOf(entry) + it).take(MAX) }
+        store.save(_list.value)
+    }
+
+    /** The sends still waiting for the network. */
+    fun pending(): List<SentEntry> = _list.value.filter { it.outcome == SentEntry.Outcome.Pending && it.messageId != 0L }
+
+    /** How the pending send [messageId] ended. */
+    fun settle(messageId: Long, outcome: SentEntry.Outcome, error: String = "") {
+        if (_list.value.none { it.messageId == messageId && it.outcome == SentEntry.Outcome.Pending }) return
+        _list.update { list ->
+            list.map {
+                if (it.messageId == messageId && it.outcome == SentEntry.Outcome.Pending) it.copy(outcome = outcome, error = error, messageId = 0)
+                else it
+            }
+        }
         store.save(_list.value)
     }
 

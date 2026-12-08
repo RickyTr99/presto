@@ -1,6 +1,5 @@
 package app.presto.ui
 
-import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -16,7 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import app.presto.chats.Notifier
+import app.presto.chats.Favorites
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
@@ -75,7 +74,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.presto.BuildConfig
+import app.presto.messages.Backup
 import app.presto.messages.History
+import app.presto.Updates
+import android.widget.Toast
+import androidx.compose.material3.Button
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import app.presto.R
@@ -145,21 +148,24 @@ fun HomeScreen() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = listOf(
         BarTab(stringResource(R.string.tab_messages), Icons.Messages, Icons.MessagesFilled),
-        BarTab(stringResource(R.string.tab_chats), Icons.Chats, Icons.ChatsFilled),
+        BarTab(stringResource(R.string.tab_chats), Icons.Presto, Icons.PrestoFilled),
         BarTab(stringResource(R.string.tab_settings), Icons.Settings, Icons.SettingsFilled),
     )
     // The message open in the editor: 0 = a new one, null = none.
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var history by rememberSaveable { mutableStateOf(false) }
-    var chat by rememberSaveable { mutableStateOf<Long?>(null) }
+    var addFavorite by rememberSaveable { mutableStateOf(false) }
     // Back from the other tabs goes to the first one; registered first, so the pages' own handlers win.
     BackHandler(enabled = tab != 0) { tab = 0 }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { Updates.check(context) }
     val background = MaterialTheme.colorScheme.background
-    Box(Modifier.fillMaxSize().background(background)) {
+    Box(Modifier.fillMaxSize()) {
+        StageBackground()
         TabPages(tab, tabs.size) { page ->
             when (page) {
                 0 -> MessagesPage(onOpen = { editing = it }, onNew = { editing = 0L })
-                1 -> ChatsPage(onOpen = { chat = it })
+                1 -> ChatsPage(onAdd = { addFavorite = true })
                 else -> SettingsPage(onHistory = { history = true })
             }
         }
@@ -177,7 +183,15 @@ fun HomeScreen() {
         ) { tab = it }
         editing?.let { id -> EditorScreen(id, onClose = { editing = null }) }
         if (history) HistoryScreen(onBack = { history = false })
-        chat?.let { id -> ConversationScreen(id, onBack = { chat = null }) }
+        if (addFavorite) {
+            ChatPicker(
+                onPick = { chat ->
+                    if (!Favorites.contains(chat.id)) Favorites.toggle(chat.id, chat.title)
+                    addFavorite = false
+                },
+                onBack = { addFavorite = false },
+            )
+        }
     }
 }
 
@@ -194,16 +208,15 @@ private fun SettingsPage(onHistory: () -> Unit) {
         new.save(context)
     }
     val color = ThemeColor.picked ?: ThemeColor.resolve(settings.themeColor)
-    // Android 13 and later ask before the first notification.
-    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        update(settings.copy(notifyMessages = granted))
+    val update by Updates.available.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var restoring by remember { mutableStateOf<Backup.Contents?>(null) }
+    fun toast(text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch { toast(if (Backup.export(context, uri)) R.string.backup_saved else R.string.backup_failed) }
     }
-    fun setNotify(on: Boolean) {
-        if (on && !Notifier.canNotify(context)) {
-            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            update(settings.copy(notifyMessages = on))
-        }
+    val importFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { Backup.read(context, uri)?.let { restoring = it } ?: toast(R.string.backup_unreadable) }
     }
     LazyColumn(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
@@ -212,6 +225,21 @@ private fun SettingsPage(onHistory: () -> Unit) {
     ) {
         item { PageTitle(stringResource(R.string.settings_title)) }
         item { Spacer(Modifier.height(10.dp)) }
+
+        update?.let { release ->
+            item {
+                InfoRow(
+                    stringResource(R.string.update_title, release.version),
+                    icon = Icons.Download,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    selected = true,
+                    onClick = { uri.openUri(release.page) },
+                ) {
+                    Button(onClick = { uri.openUri(release.apk ?: release.page) }) { Text(stringResource(R.string.update_get)) }
+                }
+            }
+            item { Spacer(Modifier.height(10.dp)) }
+        }
 
         item { SectionHeader(stringResource(R.string.settings_account)) }
         item { AccountRow() }
@@ -252,15 +280,6 @@ private fun SettingsPage(onHistory: () -> Unit) {
         }
         item {
             InfoRow(
-                stringResource(R.string.settings_notify),
-                icon = Icons.Chats,
-                onClick = { setNotify(!settings.notifyMessages) },
-            ) {
-                Switch(checked = settings.notifyMessages, onCheckedChange = ::setNotify)
-            }
-        }
-        item {
-            InfoRow(
                 stringResource(R.string.settings_history),
                 text = if (history.isEmpty()) stringResource(R.string.history_empty)
                 else pluralStringResource(R.plurals.settings_history_count, history.size, history.size),
@@ -269,6 +288,19 @@ private fun SettingsPage(onHistory: () -> Unit) {
             ) {
                 Icon(Icons.Chevron, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
             }
+        }
+        item { Spacer(Modifier.height(10.dp)) }
+
+        item { SectionHeader(stringResource(R.string.backup_title)) }
+        item {
+            InfoRow(stringResource(R.string.backup_export), icon = Icons.Upload, onClick = { exportTo.launch("presto.json") })
+        }
+        item {
+            InfoRow(
+                stringResource(R.string.backup_import),
+                icon = Icons.Download,
+                onClick = { importFrom.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+            )
         }
         item { Spacer(Modifier.height(10.dp)) }
 
@@ -284,6 +316,28 @@ private fun SettingsPage(onHistory: () -> Unit) {
             }
         }
     }
+    restoring?.let { RestoreDialog(it) { restoring = null } }
+}
+
+@Composable
+private fun RestoreDialog(contents: Backup.Contents, onDone: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.backup_restore_title)) },
+        text = {
+            Text(
+                pluralStringResource(R.plurals.backup_messages, contents.messages.size, contents.messages.size) + " · " +
+                    pluralStringResource(R.plurals.backup_favorites, contents.favorites.size, contents.favorites.size),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                Backup.restore(contents)
+                onDone()
+            }) { Text(stringResource(R.string.backup_restore)) }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** One dot per theme color: the dynamic one shows the wallpaper's three accents. */

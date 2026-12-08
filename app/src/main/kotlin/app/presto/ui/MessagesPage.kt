@@ -257,7 +257,8 @@ private fun MessageRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                message.text,
+                if (message.location) listOf(stringResource(R.string.content_location), message.text).filter { it.isNotBlank() }.joinToString(" · ")
+                else message.text,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 maxLines = 1,

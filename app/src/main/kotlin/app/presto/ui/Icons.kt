@@ -41,6 +41,8 @@ object Icons {
     val Chevron = stroke("M9 6l6 6-6 6", width = 2f)
     val History = stroke("M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2")
     val Done = stroke("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M8 12.5l2.6 2.5L16 9.5")
+    val Download = stroke("M12 4v11M7 10.5l5 5 5-5M5 20h14")
+    val Upload = stroke("M12 16V5M7 9.5l5-5 5 5M5 20h14")
     val Clock = stroke("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 7v5l3 2")
 
     private val quick = QuickIcon.entries.associateWith { stroke(it.path) }
@@ -49,14 +51,33 @@ object Icons {
     fun of(icon: QuickIcon): ImageVector = quick.getValue(icon)
 
     // Chats.
-    private const val CHATS_FRONT = "M2.5 5A2.5 2.5 0 0 1 5 2.5h9A2.5 2.5 0 0 1 16.5 5v6A2.5 2.5 0 0 1 14 13.5H8l-3.4 2.8c-.4.3-1.1.1-1.1-.5v-2.6A2.5 2.5 0 0 1 2.5 11z"
-    private const val CHATS_BACK = "M19.5 9.2a2.5 2.5 0 0 1 2 2.4v5.1a2.5 2.5 0 0 1-1 2v2.1c0 .6-.7.9-1.1.5L16.6 19H11a2.5 2.5 0 0 1-2.4-1.9"
     private const val STAR = "M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"
-    val Chats = stroke(CHATS_FRONT, CHATS_BACK)
-    val ChatsFilled = solid(CHATS_FRONT, lines = CHATS_BACK)
+
+    // Presto's P (res/drawable/ic_launcher_monochrome.xml), on its 108 grid: the bar's Chat tab.
+    private const val P_LINE = "M30.27,32.5 L65.53,32.5 C72.18,32.5 76.62,37.89 75.45,44.54 C74.28,51.19 67.93,56.58 61.29,56.58 L56.13,56.58 L42.47,75.5 L48.08,43.68"
+    private const val P_DASH = "M34.17,44.54 L41.05,44.54"
+    // The bubble the P's bowl and stem close: the straight stem meets the top edge at x 50.05.
+    private const val P_BUBBLE = "M50.05,32.5 L65.53,32.5 C72.18,32.5 76.62,37.89 75.45,44.54 C74.28,51.19 67.93,56.58 61.29,56.58 L56.13,56.58 L42.47,75.5 Z"
+    val Presto = presto(filled = false)
+    val PrestoFilled = presto(filled = true)
+
+    /** The P in a 54 unit square around it, so it sits in a 24 dp icon as the others do, with their stroke. */
+    private fun presto(filled: Boolean): ImageVector =
+        ImageVector.Builder(if (filled) "presto-filled" else "presto", 24.dp, 24.dp, 54f, 54f).apply {
+            addGroup(translationX = -26.5f, translationY = -27f)
+            if (filled) addPath(PathParser().parsePathString(P_BUBBLE).toNodes(), fill = SolidColor(Color.White))
+            for (path in listOf(P_LINE, P_DASH)) {
+                addPath(
+                    PathParser().parsePathString(path).toNodes(),
+                    stroke = SolidColor(Color.White),
+                    strokeLineWidth = 4.3f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+            clearGroup()
+        }.build()
     val Star = stroke(STAR)
-    val StarFilled = solid(STAR)
-    val Mic = stroke("M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z", "M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21")
     val People = stroke("M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7z", "M2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.2a6.5 6.5 0 0 1 3 5.8")
 
     val Search = stroke("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "M20 20l-4-4")

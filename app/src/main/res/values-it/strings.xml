@@ -170,17 +170,10 @@
     <string name="tab_chats">Chat</string>
     <string name="chats_title">Chat</string>
     <string name="chats_favorites">Preferiti</string>
-    <string name="chats_all">Tutte</string>
     <string name="chats_recent">Recenti</string>
     <string name="chats_none">Nessuna chat</string>
-    <string name="chat_add_favorite">Aggiungi ai preferiti</string>
     <string name="chat_remove_favorite">Togli dai preferiti</string>
-    <string name="chat_preview_you">Tu: %1$s</string>
-    <string name="chat_preview_sender">%1$s: %2$s</string>
     <string name="conversation_hint">Messaggio</string>
-    <string name="conversation_send">Invia</string>
-    <string name="conversation_dictate">Detta</string>
-    <string name="conversation_empty">Nessun messaggio</string>
 
     <string name="content_photo">Foto</string>
     <string name="content_video">Video</string>
@@ -197,15 +190,43 @@
     <string name="content_other">Messaggio</string>
 
     <!-- Notifiche -->
-    <string name="notify_channel">Messaggi</string>
-    <string name="notify_me">Io</string>
-    <string name="notify_reply">Rispondi</string>
-    <string name="notify_read">Segna come letto</string>
-    <string name="settings_notify">Notifiche dei messaggi</string>
+    <string name="car_me">Io</string>
     <string name="editor_fixed_chat">Chat fissa</string>
     <string name="editor_pick_in_car">Scegli in auto</string>
     <string name="car_pick_title">A chi?</string>
     <string name="car_quick">Rapidi</string>
     <string name="car_write">Scrivi</string>
     <string name="car_send_to">Invia a %1$s</string>
+    <string name="chats_add">Aggiungi</string>
+    <string name="chats_in_car">In auto</string>
+    <string name="chats_car_recent">Chat recenti</string>
+    <string name="chats_car_messages">Messaggi per chat</string>
+    <string name="chats_hide_muted">Nascondi silenziate</string>
+    <string name="chats_move_earlier">Sposta prima</string>
+    <string name="chats_move_later">Sposta dopo</string>
+    <string name="chats_none_short">No</string>
+    <string name="position_none">Posizione non trovata: la localizzazione è attiva?</string>
+    <string name="position_denied">Presto non ha il permesso per la posizione</string>
+    <string name="editor_what">Cosa</string>
+    <string name="editor_text_after">Testo dopo</string>
+    <string name="update_title">Presto %1$s</string>
+    <string name="update_get">Scarica</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_export">Esporta messaggi e preferiti</string>
+    <string name="backup_import">Importa</string>
+    <string name="backup_saved">Salvato</string>
+    <string name="backup_failed">Non salvato</string>
+    <string name="backup_unreadable">Non è un backup di Presto</string>
+    <string name="backup_restore_title">Sostituire messaggi e preferiti?</string>
+    <string name="backup_restore">Sostituisci</string>
+    <plurals name="backup_messages">
+        <item quantity="one">%1$d messaggio</item>
+        <item quantity="many">%1$d messaggi</item>
+        <item quantity="other">%1$d messaggi</item>
+    </plurals>
+    <plurals name="backup_favorites">
+        <item quantity="one">%1$d preferito</item>
+        <item quantity="many">%1$d preferiti</item>
+        <item quantity="other">%1$d preferiti</item>
+    </plurals>
 </resources>

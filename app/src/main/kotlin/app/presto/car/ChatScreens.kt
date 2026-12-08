@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.presto.R
+import app.presto.Settings
 import app.presto.chats.Favorites
 import app.presto.chats.carChats
 import app.presto.chats.chatName
@@ -41,7 +42,7 @@ class PickChatScreen(carContext: CarContext, private val message: QuickMessage) 
             .setHeader(Header.Builder().setTitle(message.carLabel).setStartHeaderAction(Action.BACK).build())
         val chats = Telegram.chats.value
         if (sending || chats.isEmpty()) return list.setLoading(true).build()
-        val (favs, others) = carChats(chats, Favorites.list.value, carContext.limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST))
+        val (favs, others) = carChats(chats, Favorites.list.value, Settings.load(carContext), carContext.limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST))
         if (favs.isNotEmpty()) list.addSectionedList(SectionedItemList.create(rows(favs), carContext.getString(R.string.chats_favorites)))
         if (others.isNotEmpty()) list.addSectionedList(SectionedItemList.create(rows(others), carContext.getString(R.string.chats_recent)))
         if (favs.isEmpty() && others.isEmpty()) list.setSingleList(ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.chats_none)).build())
@@ -68,7 +69,7 @@ class PickChatScreen(carContext: CarContext, private val message: QuickMessage) 
         if (sending) return
         sending = true
         invalidate()
-        sendFromCar(this, chatId, title, message.text) { screenManager.pop() }
+        sendFromCar(this, chatId, title, message.text, message.location) { screenManager.pop() }
     }
 }
 
@@ -95,23 +96,23 @@ class QuickScreen(carContext: CarContext, private val chatId: Long, private val 
         if (sending) return list.setLoading(true).build()
         val items = ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.car_empty))
         // The same texts for any chat: the recipient is this one.
-        Messages.list.value.distinctBy { it.text }.take(carContext.limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)).forEach { message ->
+        Messages.list.value.distinctBy { it.text to it.location }.take(carContext.limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)).forEach { message ->
             items.addItem(
                 Row.Builder()
                     .setTitle(message.carLabel)
                     .setImage(carContext.lineIcon(message.icon.drawable))
-                    .setOnClickListener { send(message.text) }
+                    .setOnClickListener { send(message.text, message.location) }
                     .build(),
             )
         }
         return list.setSingleList(items.build()).build()
     }
 
-    private fun send(text: String) {
+    private fun send(text: String, location: Boolean = false) {
         if (sending) return
         sending = true
         invalidate()
-        sendFromCar(this, chatId, title, text) { screenManager.pop() }
+        sendFromCar(this, chatId, title, text, location) { screenManager.pop() }
     }
 }
 

@@ -1,5 +1,9 @@
 package app.presto.ui
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -61,6 +65,7 @@ import app.presto.chats.Favorites
 import app.presto.messages.Messages
 import app.presto.messages.QuickIcon
 import app.presto.messages.QuickMessage
+import app.presto.messages.Position
 import app.presto.messages.Sender
 import app.presto.telegram.Telegram
 
@@ -76,6 +81,15 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(original?.text ?: "") }
     var label by rememberSaveable { mutableStateOf(original?.label ?: "") }
     var icon by rememberSaveable { mutableStateOf(original?.icon ?: QuickIcon.Car) }
+    var location by rememberSaveable { mutableStateOf(original?.location ?: false) }
+    val askPosition = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    fun setLocation(on: Boolean) {
+        location = on
+        if (on && icon == QuickIcon.Car) icon = QuickIcon.Place
+        if (on && !Position.permitted(context)) {
+            askPosition.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
     var picking by rememberSaveable { mutableStateOf(false) }
     var dialog by rememberSaveable { mutableStateOf(Dialog.None) }
     var sending by remember { mutableStateOf(false) }
@@ -91,11 +105,13 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
         if (pickInCar) QuickMessage.PICK_IN_CAR else chatId,
         if (pickInCar) "" else title,
         text.trim(),
-        label.trim(),
+        // A place with no text and no name still needs one in the car.
+        label.trim().ifEmpty { if (location && text.isBlank()) resources.getString(R.string.content_location) else "" },
         icon,
+        location,
     )
-    val canSave = edited.text.isNotEmpty() && (pickInCar || chatId != 0L)
-    val changed = if (original == null) chatId != 0L || pickInCar || text.isNotBlank() || label.isNotBlank() else edited != original
+    val canSave = (edited.text.isNotEmpty() || location) && (pickInCar || chatId != 0L)
+    val changed = if (original == null) chatId != 0L || pickInCar || location || text.isNotBlank() || label.isNotBlank() else edited != original
 
     fun save() {
         Messages.save(edited)
@@ -106,11 +122,11 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
         sending = true
         val to = edited.chatTitle
         Sender.launch {
-            val result = Sender.send(edited.chatId, to, edited.text, fromCar = false)
+            val result = Sender.send(edited, fromCar = false)
             sending = false
             val message = when (result) {
                 Telegram.SendResult.Sent -> resources.getString(R.string.sent_to, to)
-                Telegram.SendResult.Pending -> resources.getString(R.string.sent_pending)
+                is Telegram.SendResult.Pending -> resources.getString(R.string.sent_pending)
                 Telegram.SendResult.NotLinked -> resources.getString(R.string.car_not_linked)
                 is Telegram.SendResult.Failed -> resources.getString(R.string.sent_failed, result.message)
             }
@@ -133,11 +149,15 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
         ) {
             Spacer(Modifier.height(8.dp))
             FieldLabel(stringResource(R.string.editor_to))
-            RecipientMode(pickInCar) { pickInCar = it }
+            TwoWay(pickInCar, R.string.editor_fixed_chat, R.string.editor_pick_in_car) { pickInCar = it }
             if (pickInCar) FavoritesRow() else RecipientRow(title, chat) { picking = true }
 
             Spacer(Modifier.height(12.dp))
-            FieldLabel(stringResource(R.string.editor_text))
+            FieldLabel(stringResource(R.string.editor_what))
+            TwoWay(location, R.string.editor_text, R.string.content_location, ::setLocation)
+
+            Spacer(Modifier.height(12.dp))
+            FieldLabel(stringResource(if (location) R.string.editor_text_after else R.string.editor_text))
             PrestoTextField(
                 text,
                 { text = it.take(4000) },
@@ -153,7 +173,7 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
                 label,
                 { label = it.take(40) },
                 Modifier.fillMaxWidth(),
-                placeholder = text.trim().take(40).ifEmpty { null },
+                placeholder = text.trim().take(40).ifEmpty { if (location) stringResource(R.string.content_location) else null },
                 capitalization = KeyboardCapitalization.Sentences,
             )
 
@@ -199,7 +219,7 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
         Dialog.None -> {}
         Dialog.Send -> ConfirmDialog(
             title = stringResource(R.string.editor_send_title, title),
-            text = edited.text,
+            text = if (location) listOf(stringResource(R.string.content_location), edited.text).filter { it.isNotBlank() }.joinToString(" · ") else edited.text,
             confirm = stringResource(R.string.editor_send),
             onConfirm = ::sendNow,
             onDismiss = { dialog = Dialog.None },
@@ -291,14 +311,14 @@ private fun RecipientRow(title: String, chat: Telegram.ChatInfo?, onClick: () ->
     }
 }
 
-/** "Fixed chat" or "Choose in the car": two halves of a pill, the chosen one filled. */
+/** Two choices ("Fixed chat" or "Choose in the car"; text or place): two halves of a pill, the chosen one filled. */
 @Composable
-private fun RecipientMode(pickInCar: Boolean, onChange: (Boolean) -> Unit) {
+private fun TwoWay(second: Boolean, @StringRes first: Int, @StringRes other: Int, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(4.dp),
     ) {
-        listOf(false to R.string.editor_fixed_chat, true to R.string.editor_pick_in_car).forEach { (value, name) ->
-            val selected = value == pickInCar
+        listOf(false to first, true to other).forEach { (value, name) ->
+            val selected = value == second
             Row(
                 Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp))
                     .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)

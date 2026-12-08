@@ -47,15 +47,22 @@ fun CarContext.limit(type: Int): Int =
  * Sends [text] to a chat from the car and says how it went in a toast. The send goes on even if
  * [screen] closes; [onDone] gets the result, only while it is there.
  */
-fun sendFromCar(screen: Screen, chatId: Long, title: String, text: String, onDone: (Telegram.SendResult) -> Unit = {}) {
+fun sendFromCar(
+    screen: Screen,
+    chatId: Long,
+    title: String,
+    text: String,
+    location: Boolean = false,
+    onDone: (Telegram.SendResult) -> Unit = {},
+) {
     val context = screen.carContext
     Sender.launch {
-        val result = Sender.send(chatId, title, text, fromCar = true)
+        val result = Sender.send(chatId, title, text, fromCar = true, location = location)
         if (!screen.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) return@launch
         onDone(result)
         val toast = when (result) {
             Telegram.SendResult.Sent -> context.getString(R.string.sent_to, title)
-            Telegram.SendResult.Pending -> context.getString(R.string.sent_pending)
+            is Telegram.SendResult.Pending -> context.getString(R.string.sent_pending)
             Telegram.SendResult.NotLinked -> context.getString(R.string.car_not_linked)
             is Telegram.SendResult.Failed -> context.getString(R.string.sent_failed, result.message)
         }

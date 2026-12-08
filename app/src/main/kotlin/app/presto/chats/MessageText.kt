@@ -2,6 +2,7 @@ package app.presto.chats
 
 import android.content.res.Resources
 import app.presto.R
+import app.presto.Settings
 import app.presto.telegram.Telegram
 
 /** A message in words: its text, or what it holds ("Photo") and its caption. */
@@ -33,15 +34,21 @@ fun chatName(resources: Resources, chat: Telegram.ChatInfo, me: Telegram.Account
     if (chat.kind == Telegram.Kind.Private && me != null && chat.userId == me.id) resources.getString(R.string.chat_saved_messages)
     else chat.title.ifBlank { resources.getString(R.string.chat_deleted) }
 
-/** The chats for the car: [favorites] first, in their order, then the latest others; never channels. */
+/**
+ * The chats for the car: [favorites] first, in their order, then the latest others as [settings] say (how many,
+ * muted ones or not); never channels. At most [limit] in all, the car's own limit.
+ */
 fun carChats(
     chats: List<Telegram.ChatInfo>,
     favorites: List<Favorite>,
+    settings: Settings,
     limit: Int,
 ): Pair<List<Telegram.ChatInfo>, List<Telegram.ChatInfo>> {
     val byId = chats.associateBy { it.id }
     val favs = favorites.mapNotNull { byId[it.chatId] }.take(limit)
     val favIds = favs.map { it.id }.toSet()
-    val recent = chats.filter { it.id !in favIds && it.kind != Telegram.Kind.Channel }.take((limit - favs.size).coerceAtLeast(0))
+    val recent = chats
+        .filter { it.id !in favIds && it.kind != Telegram.Kind.Channel && !(settings.hideMuted && it.muted) }
+        .take(settings.carRecent.coerceAtMost((limit - favs.size).coerceAtLeast(0)))
     return favs to recent
 }

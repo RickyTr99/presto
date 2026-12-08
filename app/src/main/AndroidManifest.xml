@@ -3,7 +3,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The quick messages that send where the phone is. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- The pending sends' job stays scheduled across a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".PrestoApp"
@@ -35,9 +39,11 @@
             </intent-filter>
         </service>
 
-        <receiver
-            android:name=".chats.NotificationReceiver"
-            android:exported="false" />
+        <!-- Sends left pending without network go once there is (messages/Outbox.kt). -->
+        <service
+            android:name=".messages.OutboxJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <meta-data
             android:name="com.google.android.gms.car.application"

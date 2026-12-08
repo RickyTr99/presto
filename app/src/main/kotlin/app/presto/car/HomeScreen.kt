@@ -166,7 +166,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         armedId = null
         sendingId = message.id
         invalidate()
-        sendFromCar(this, message.chatId, message.chatTitle, message.text) { result ->
+        sendFromCar(this, message.chatId, message.chatTitle, message.text, message.location) { result ->
             sendingId = null
             if (result == Telegram.SendResult.Sent) {
                 sentId = message.id
@@ -185,9 +185,9 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
 
     private fun conversations(): Template {
         if (chats.isEmpty()) return ListTemplate.Builder().setLoading(true).build()
-        val (favs, others) = carChats(chats.filter { it.last != null }, favorites, carContext.limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST))
+        val (favs, others) = carChats(chats.filter { it.last != null }, favorites, Settings.load(carContext), carContext.limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST))
         loadRecent(favs + others)
-        val self = Person.Builder().setName(me?.name?.ifBlank { null } ?: text(R.string.notify_me)).setKey(SELF).build()
+        val self = Person.Builder().setName(me?.name?.ifBlank { null } ?: text(R.string.car_me)).setKey(SELF).build()
         val list = ListTemplate.Builder()
         if (favs.isNotEmpty()) {
             list.addSectionedList(SectionedItemList.create(items(favs, self), text(R.string.chats_favorites)))
@@ -208,7 +208,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     private fun conversation(chat: Telegram.ChatInfo, self: Person): ConversationItem {
         val title = chatName(carContext.resources, chat, me)
         val shown = recent[chat.id]?.takeIf { it.isNotEmpty() } ?: listOfNotNull(chat.last)
-        val messages = shown.takeLast(MESSAGES).map { m ->
+        val messages = shown.takeLast(Settings.load(carContext).carMessages).map { m ->
             val sender = if (m.outgoing) self else Person.Builder()
                 .setName(m.sender.ifBlank { title })
                 .setKey(if (chat.isGroup) "u${m.senderId}" else "c${chat.id}")
@@ -254,7 +254,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
             if (loadedFor[chat.id] == last) return@forEach
             loadedFor[chat.id] = last
             lifecycleScope.launch {
-                recent[chat.id] = Telegram.history(chat.id, limit = MESSAGES)
+                recent[chat.id] = Telegram.history(chat.id, limit = Settings.load(carContext).carMessages)
                 invalidate()
             }
         }
@@ -264,7 +264,5 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         const val TAB_MESSAGES = "messages"
         const val TAB_CHATS = "chats"
         const val SELF = "me"
-        // Android Auto's advice: no more than five messages a conversation.
-        const val MESSAGES = 5
     }
 }

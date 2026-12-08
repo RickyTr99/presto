@@ -39,7 +39,10 @@ import dev.g000sha256.tdl.dto.ChatTypeSecret
 import dev.g000sha256.tdl.dto.ChatTypeSupergroup
 import dev.g000sha256.tdl.dto.EmailAddressAuthenticationCode
 import dev.g000sha256.tdl.dto.FormattedText
+import dev.g000sha256.tdl.dto.InputMessageContent
+import dev.g000sha256.tdl.dto.InputMessageLocation
 import dev.g000sha256.tdl.dto.InputMessageText
+import dev.g000sha256.tdl.dto.Location
 import dev.g000sha256.tdl.dto.ConnectionStateReady
 import dev.g000sha256.tdl.dto.Message
 import dev.g000sha256.tdl.dto.NetworkType
@@ -69,9 +72,6 @@ import dev.g000sha256.tdl.dto.MessageVideoNote
 import dev.g000sha256.tdl.dto.MessageVoiceNote
 import dev.g000sha256.tdl.dto.UpdateChatNotificationSettings
 import dev.g000sha256.tdl.dto.UpdateChatReadInbox
-import dev.g000sha256.tdl.dto.UpdateDeleteMessages
-import dev.g000sha256.tdl.dto.UpdateMessageContent
-import dev.g000sha256.tdl.dto.UpdateNewMessage
 import dev.g000sha256.tdl.dto.File as TdFile
 import dev.g000sha256.tdl.dto.Update
 import dev.g000sha256.tdl.dto.UpdateAuthorizationState
@@ -182,15 +182,6 @@ object Telegram {
         val sending: Boolean,
     )
 
-    /** Changes to messages, for whoever shows a chat. */
-    sealed interface MessageEvent {
-        data class New(val message: Msg) : MessageEvent
-        /** A message sent: its temporary id becomes the server's. */
-        data class Sent(val oldId: Long, val message: Msg) : MessageEvent
-        data class Edited(val chatId: Long, val id: Long, val content: Content, val text: String) : MessageEvent
-        data class Deleted(val chatId: Long, val ids: Set<Long>) : MessageEvent
-    }
-
     private const val TAG = "Telegram"
 
     private lateinit var appContext: Context
@@ -221,8 +212,6 @@ object Telegram {
     // Users' names, for who wrote what in groups.
     private val userNames = ConcurrentHashMap<Long, String>()
 
-    private val _messageEvents = MutableSharedFlow<MessageEvent>(extraBufferCapacity = 256)
-    val messageEvents: SharedFlow<MessageEvent> = _messageEvents.asSharedFlow()
 
     private val databaseDirectory get() = File(appContext.filesDir, "tdlib")
 
@@ -309,24 +298,9 @@ object Telegram {
                 it.copy(unread = update.unreadCount, lastReadInbox = update.lastReadInboxMessageId)
             }
             is UpdateChatNotificationSettings -> editChat(update.chatId) { it.copy(muted = update.notificationSettings.isMuted()) }
-            is UpdateNewMessage -> _messageEvents.tryEmit(MessageEvent.New(update.message.toMsg()))
-            is UpdateMessageContent -> {
-                val (content, text) = update.newContent.describe()
-                _messageEvents.tryEmit(MessageEvent.Edited(update.chatId, update.messageId, content, text))
-            }
-            is UpdateDeleteMessages -> if (update.isPermanent) {
-                _messageEvents.tryEmit(MessageEvent.Deleted(update.chatId, update.messageIds.toSet()))
-            }
             is UpdateChatDraftMessage -> editChat(update.chatId) { it.copy(order = mainOrder(update.positions)) }
-            is UpdateMessageSendSucceeded -> {
-                sendFinished(update.oldMessageId, SendResult.Sent)
-                _messageEvents.tryEmit(MessageEvent.Sent(update.oldMessageId, update.message.toMsg()))
-            }
-            is UpdateMessageSendFailed -> {
-                sendFinished(update.oldMessageId, SendResult.Failed(update.error.message))
-                // A failed message stays in the chat only as long as Telegram keeps it: Presto drops it.
-                _messageEvents.tryEmit(MessageEvent.Deleted(update.message.chatId, setOf(update.oldMessageId)))
-            }
+            is UpdateMessageSendSucceeded -> sendFinished(update.oldMessageId, SendResult.Sent)
+            is UpdateMessageSendFailed -> sendFinished(update.oldMessageId, SendResult.Failed(update.error.message))
             is UpdateConnectionState -> connected = update.state is ConnectionStateReady
             is UpdateUser -> {
                 userNames[update.user.id] = update.user.fullName()
@@ -469,8 +443,8 @@ object Telegram {
 
     sealed interface SendResult {
         data object Sent : SendResult
-        /** Telegram has it, but not sent yet (no network): it goes when it can, while Presto runs. */
-        data object Pending : SendResult
+        /** Telegram has it, but not sent yet (no network): it goes when it can (see [app.presto.messages.Outbox]). */
+        data class Pending(val chatId: Long, val messageId: Long) : SendResult
         data object NotLinked : SendResult
         data class Failed(val message: String) : SendResult
     }
@@ -479,7 +453,16 @@ object Telegram {
     private val sendWaiters = HashMap<Long, CompletableDeferred<SendResult>>()
     private val sendResults = LinkedHashMap<Long, SendResult>()
 
+    private val _sendOutcomes = MutableSharedFlow<Pair<Long, SendResult>>(extraBufferCapacity = 64)
+
+    /**
+     * How each message sent ended, by its temporary id: also the ones nobody waits for any more, those still
+     * pending when a send stopped waiting, and those TDLib sends again after a restart.
+     */
+    val sendOutcomes: SharedFlow<Pair<Long, SendResult>> = _sendOutcomes.asSharedFlow()
+
     private fun sendFinished(messageId: Long, result: SendResult) {
+        _sendOutcomes.tryEmit(messageId to result)
         val waiter = sendWaiters.remove(messageId)
         if (waiter != null) {
             waiter.complete(result)
@@ -491,20 +474,22 @@ object Telegram {
     }
 
     /** Sends [text] to [chatId] and waits for Telegram's servers to take it, at most [timeoutMs]. */
-    suspend fun sendText(chatId: Long, text: String, timeoutMs: Long = 20_000): SendResult {
+    suspend fun sendText(chatId: Long, text: String, timeoutMs: Long = 20_000): SendResult =
+        send(chatId, InputMessageText(text = FormattedText(text = text, entities = emptyArray()), linkPreviewOptions = null, clearDraft = false), timeoutMs)
+
+    /** Sends a place (not live) to [chatId], as [sendText]. */
+    suspend fun sendLocation(chatId: Long, latitude: Double, longitude: Double, accuracy: Double, timeoutMs: Long = 20_000): SendResult =
+        send(chatId, InputMessageLocation(location = Location(latitude, longitude, accuracy)), timeoutMs)
+
+    private suspend fun send(chatId: Long, content: InputMessageContent, timeoutMs: Long): SendResult {
         // Android Auto may have just started the process: TDLib needs a moment to open its database.
-        val ready = withTimeoutOrNull(15_000) {
-            state.first { it != State.Starting && it != State.LoggingOut } == State.Ready
-        } ?: false
+        val ready = awaitReady()
         val client = client
         if (!ready || client == null) return SendResult.NotLinked
         if (!connected) kickNetwork()
         // TDLib sends only to chats it has in memory.
         (client.getChat(chatId = chatId) as? TdlResult.Failure)?.let { return SendResult.Failed(it.message) }
-        val sent = client.sendMessage(
-            chatId = chatId,
-            inputMessageContent = InputMessageText(text = FormattedText(text = text, entities = emptyArray()), linkPreviewOptions = null, clearDraft = false),
-        )
+        val sent = client.sendMessage(chatId = chatId, inputMessageContent = content)
         val message = when (sent) {
             is TdlResult.Failure -> return SendResult.Failed(sent.message)
             is TdlResult.Success -> sent.result
@@ -516,8 +501,29 @@ object Telegram {
         }
         return withTimeoutOrNull(timeoutMs) { waiter.await() } ?: run {
             withContext(thread) { sendWaiters.remove(message.id) }
-            SendResult.Pending
+            SendResult.Pending(chatId, message.id)
         }
+    }
+
+    /** Waits (15 s at most) for TDLib to open its database; false if it isn't linked to an account. */
+    suspend fun awaitReady(): Boolean = withTimeoutOrNull(15_000) {
+        state.first { it != State.Starting && it != State.LoggingOut } == State.Ready
+    } ?: false
+
+    /** Whether [messageId] of [chatId] is still waiting to go; null if Telegram can't say (not linked, no chat). */
+    suspend fun isPending(chatId: Long, messageId: Long): Boolean? {
+        val client = client ?: return null
+        if (client.getChat(chatId = chatId) is TdlResult.Failure) return null
+        return when (val result = client.getMessage(chatId = chatId, messageId = messageId)) {
+            is TdlResult.Success -> result.result.sendingState != null
+            // Gone: sent (it has a new id now) or failed and dropped.
+            is TdlResult.Failure -> false
+        }
+    }
+
+    /** Wakes the connection up, if it's down: for the sends still pending. */
+    suspend fun reconnect() {
+        if (!connected) kickNetwork()
     }
 
     // Messages.
@@ -546,14 +552,6 @@ object Telegram {
     }
 
     /** Tells Telegram a chat is on screen (or no more): it then sends its updates and marks what is read. */
-    suspend fun openChat(chatId: Long) {
-        client?.openChat(chatId = chatId)
-    }
-
-    suspend fun closeChat(chatId: Long) {
-        client?.closeChat(chatId = chatId)
-    }
-
     /** Marks [chatId] read up to [upTo] (by default, its last message). */
     suspend fun markRead(chatId: Long, upTo: Long? = null) {
         val client = client ?: return
