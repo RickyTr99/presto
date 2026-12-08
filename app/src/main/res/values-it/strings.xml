@@ -162,6 +162,7 @@
     <!-- Android Auto -->
     <string name="car_not_linked">Collega Telegram da Presto sul telefono</string>
     <string name="car_empty">Aggiungi i messaggi da Presto sul telefono</string>
+    <string name="car_sending">Invio…</string>
     <string name="car_tap_again">Tocca di nuovo per inviare</string>
 
     <!-- Chat -->

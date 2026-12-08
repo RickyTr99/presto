@@ -1,6 +1,9 @@
 package app.presto.telegram
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.util.Log
 import app.presto.BuildConfig
@@ -37,7 +40,15 @@ import dev.g000sha256.tdl.dto.ChatTypeSupergroup
 import dev.g000sha256.tdl.dto.EmailAddressAuthenticationCode
 import dev.g000sha256.tdl.dto.FormattedText
 import dev.g000sha256.tdl.dto.InputMessageText
+import dev.g000sha256.tdl.dto.ConnectionStateReady
 import dev.g000sha256.tdl.dto.Message
+import dev.g000sha256.tdl.dto.NetworkType
+import dev.g000sha256.tdl.dto.NetworkTypeMobile
+import dev.g000sha256.tdl.dto.NetworkTypeMobileRoaming
+import dev.g000sha256.tdl.dto.NetworkTypeNone
+import dev.g000sha256.tdl.dto.NetworkTypeOther
+import dev.g000sha256.tdl.dto.NetworkTypeWiFi
+import dev.g000sha256.tdl.dto.UpdateConnectionState
 import dev.g000sha256.tdl.dto.MessageAnimation
 import dev.g000sha256.tdl.dto.MessageAudio
 import dev.g000sha256.tdl.dto.MessageCall
@@ -219,6 +230,49 @@ object Telegram {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
         scope.launch { newClient() }
+        watchNetwork()
+    }
+
+    // The network. TDLib can't see it change: leaving the home Wi-Fi for mobile data, it went on waiting
+    // on the old connection until the app was opened again. Android tells, and Presto passes it on.
+
+    private var networkType: NetworkType = NetworkTypeOther()
+
+    /** Telegram's servers are reachable. */
+    @Volatile private var connected = false
+
+    private fun watchNetwork() {
+        val manager = appContext.getSystemService(ConnectivityManager::class.java) ?: return
+        runCatching {
+            manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) =
+                    setNetwork(capabilities.toNetworkType())
+
+                override fun onLost(network: Network) = setNetwork(NetworkTypeNone())
+            })
+        }.onFailure { Log.w(TAG, "No network callback", it) }
+    }
+
+    private fun NetworkCapabilities.toNetworkType(): NetworkType = when {
+        hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkTypeWiFi()
+        hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+            if (hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)) NetworkTypeMobile() else NetworkTypeMobileRoaming()
+        else -> NetworkTypeOther()
+    }
+
+    private fun setNetwork(type: NetworkType) {
+        scope.launch {
+            // Capabilities change often (signal, bandwidth): tell TDLib only when the kind does.
+            if (type::class == networkType::class) return@launch
+            networkType = type
+            client?.setNetworkType(type)
+        }
+    }
+
+    /** Tells TDLib the network again, which makes it reconnect now instead of at its next retry. */
+    private suspend fun kickNetwork() {
+        val type = withContext(thread) { networkType }
+        client?.setNetworkType(type)
     }
 
     private fun newClient() {
@@ -273,6 +327,7 @@ object Telegram {
                 // A failed message stays in the chat only as long as Telegram keeps it: Presto drops it.
                 _messageEvents.tryEmit(MessageEvent.Deleted(update.message.chatId, setOf(update.oldMessageId)))
             }
+            is UpdateConnectionState -> connected = update.state is ConnectionStateReady
             is UpdateUser -> {
                 userNames[update.user.id] = update.user.fullName()
                 if (update.user.id == _account.value?.id) _account.value = update.user.toAccount()
@@ -301,6 +356,8 @@ object Telegram {
                 _state.value = State.Ready
                 scope.launch { loadAccount(client) }
                 scope.launch { loadChats(client) }
+                val type = networkType
+                scope.launch { client.setNetworkType(type) }
             }
             is AuthorizationStateLoggingOut -> _state.value = State.LoggingOut
             // After a log out or a restart: a closed client is done, a new one starts again.
@@ -441,6 +498,7 @@ object Telegram {
         } ?: false
         val client = client
         if (!ready || client == null) return SendResult.NotLinked
+        if (!connected) kickNetwork()
         // TDLib sends only to chats it has in memory.
         (client.getChat(chatId = chatId) as? TdlResult.Failure)?.let { return SendResult.Failed(it.message) }
         val sent = client.sendMessage(

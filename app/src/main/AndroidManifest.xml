@@ -23,15 +23,15 @@
             </intent-filter>
         </activity>
 
-        <!-- Android Auto: quick messages and chats. Category IOT, not MESSAGING: Android Auto doesn't
-             open a sideloaded templated messaging app (it showed its own messages view, or nothing).
-             An APK from GitHub shows up with "Unknown sources" on in its developer settings. -->
+        <!-- Android Auto: quick messages and chats. Category MESSAGING (templated messaging, in beta).
+             Android Auto 17 refuses Car App Library apps installed from an APK, even with "Unknown
+             sources" on: Presto must be installed with KingInstaller (see the README). -->
         <service
             android:name=".car.PrestoCarAppService"
             android:exported="true">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
+                <category android:name="androidx.car.app.category.MESSAGING" />
             </intent-filter>
         </service>
 

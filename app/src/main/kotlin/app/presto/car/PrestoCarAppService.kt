@@ -7,7 +7,7 @@ import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.validation.HostValidator
 
-/** Android Auto's entry point (category IOT, see the manifest). */
+/** Android Auto's entry point (category MESSAGING, see the manifest). */
 class PrestoCarAppService : CarAppService() {
     override fun createHostValidator(): HostValidator =
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {

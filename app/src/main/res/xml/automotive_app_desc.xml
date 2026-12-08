@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No "notification" here: with it, Android Auto opened only its built-in messages view for a
-     sideloaded Presto, never our templated screens. -->
 <automotiveApp>
     <uses name="template" />
+    <uses name="notification" />
 </automotiveApp>

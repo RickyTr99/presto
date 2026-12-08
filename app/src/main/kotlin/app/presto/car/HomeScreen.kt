@@ -3,19 +3,23 @@ package app.presto.car
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.constraints.ConstraintManager
+import androidx.car.app.messaging.model.CarMessage
+import androidx.car.app.messaging.model.ConversationCallback
+import androidx.car.app.messaging.model.ConversationItem
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.CarText
 import androidx.car.app.model.GridItem
 import androidx.car.app.model.GridTemplate
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
-import androidx.car.app.model.Row
 import androidx.car.app.model.SectionedItemList
 import androidx.car.app.model.Tab
 import androidx.car.app.model.TabContents
 import androidx.car.app.model.TabTemplate
 import androidx.car.app.model.Template
+import androidx.core.app.Person
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -28,6 +32,7 @@ import app.presto.chats.chatName
 import app.presto.chats.describe
 import app.presto.messages.Messages
 import app.presto.messages.QuickMessage
+import app.presto.messages.Sender
 import app.presto.telegram.Telegram
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -38,7 +43,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Presto in the car: two tabs, the quick messages as a grid (one tap sends, two with the confirmation
- * on) and the chats, favorites first.
+ * on) and the chats, favorites first, which Android Auto reads aloud and answers by voice.
  */
 class HomeScreen(carContext: CarContext) : Screen(carContext) {
     private enum class Mode { Loading, NotLinked, Ready }
@@ -52,6 +57,10 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     private var sendingId: Long? = null
     private var armedId: Long? = null
     private var disarm: Job? = null
+
+    // The last messages of the chats shown, and the last message each was loaded for.
+    private val recent = HashMap<Long, List<Telegram.Msg>>()
+    private val loadedFor = HashMap<Long, Long>()
 
     init {
         lifecycleScope.launch {
@@ -111,16 +120,18 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         val items = ItemList.Builder()
         messages.take(carContext.limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID)).forEach { message ->
             val title = if (message.picksInCar) text(R.string.car_pick_title) else message.chatTitle.ifBlank { "…" }
-            val item = GridItem.Builder().setTitle(title)
-            if (message.id == sendingId) {
-                // A loading tile has no image.
-                item.setLoading(true).setText(message.carLabel)
-            } else {
-                val icon = CarIcon.Builder(IconCompat.createWithResource(carContext, message.icon.drawable)).setTint(carContext.accent()).build()
-                item.setImage(icon, GridItem.IMAGE_TYPE_LARGE)
-                    .setText(if (message.id == armedId) text(R.string.car_tap_again) else message.carLabel)
-                    .setOnClickListener { onTap(message) }
+            // While it goes the tile keeps its icon (a loading tile would lose it) and says so.
+            val label = when (message.id) {
+                sendingId -> text(R.string.car_sending)
+                armedId -> text(R.string.car_tap_again)
+                else -> message.carLabel
             }
+            val icon = CarIcon.Builder(IconCompat.createWithResource(carContext, message.icon.drawable)).setTint(carContext.accent()).build()
+            val item = GridItem.Builder()
+                .setTitle(title)
+                .setText(label)
+                .setImage(icon, GridItem.IMAGE_TYPE_LARGE)
+                .setOnClickListener { onTap(message) }
             items.addItem(item.build())
         }
         return GridTemplate.Builder().setSingleList(items.build()).build()
@@ -159,34 +170,85 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     private fun conversations(): Template {
         if (chats.isEmpty()) return ListTemplate.Builder().setLoading(true).build()
         val (favs, others) = carChats(chats.filter { it.last != null }, favorites, carContext.limit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST))
+        loadRecent(favs + others)
+        val self = Person.Builder().setName(me?.name?.ifBlank { null } ?: text(R.string.notify_me)).setKey(SELF).build()
         val list = ListTemplate.Builder()
         if (favs.isNotEmpty()) {
-            list.addSectionedList(SectionedItemList.create(rows(favs), text(R.string.chats_favorites)))
+            list.addSectionedList(SectionedItemList.create(items(favs, self), text(R.string.chats_favorites)))
         }
         if (others.isNotEmpty()) {
-            list.addSectionedList(SectionedItemList.create(rows(others), text(R.string.chats_recent)))
+            list.addSectionedList(SectionedItemList.create(items(others, self), text(R.string.chats_recent)))
         }
         if (favs.isEmpty() && others.isEmpty()) list.setSingleList(ItemList.Builder().setNoItemsMessage(text(R.string.chats_none)).build())
         return list.build()
     }
 
-    private fun rows(chats: List<Telegram.ChatInfo>): ItemList {
+    private fun items(chats: List<Telegram.ChatInfo>, self: Person): ItemList {
         val items = ItemList.Builder()
-        chats.forEach { chat ->
-            val title = chatName(carContext.resources, chat, me)
-            val last = chat.last?.let { describe(carContext.resources, it) }.orEmpty()
-            val row = Row.Builder()
-                .setTitle(if (chat.unread > 0) "$title · ${chat.unread}" else title)
-                .setImage(CarAvatars.icon(carContext, chat.photo, ::invalidate), Row.IMAGE_TYPE_LARGE)
-                .setOnClickListener { screenManager.push(ChatScreen(carContext, chat.id, title)) }
-            if (last.isNotBlank()) row.addText(last)
-            items.addItem(row.build())
-        }
+        chats.forEach { items.addItem(conversation(it, self)) }
         return items.build()
+    }
+
+    private fun conversation(chat: Telegram.ChatInfo, self: Person): ConversationItem {
+        val title = chatName(carContext.resources, chat, me)
+        val shown = recent[chat.id]?.takeIf { it.isNotEmpty() } ?: listOfNotNull(chat.last)
+        val messages = shown.takeLast(MESSAGES).map { m ->
+            val sender = if (m.outgoing) self else Person.Builder()
+                .setName(m.sender.ifBlank { title })
+                .setKey(if (chat.isGroup) "u${m.senderId}" else "c${chat.id}")
+                .build()
+            CarMessage.Builder()
+                .setSender(sender)
+                .setBody(CarText.create(describe(carContext.resources, m).ifBlank { "…" }))
+                .setReceivedTimeEpochMillis(m.date * 1000L)
+                .setRead(m.outgoing || m.id <= chat.lastReadInbox)
+                .build()
+        }
+        return ConversationItem.Builder()
+            .setId(chat.id.toString())
+            .setTitle(CarText.create(title))
+            .setIcon(CarAvatars.icon(carContext, chat.photo, ::invalidate))
+            .setSelf(self)
+            .setGroupConversation(chat.isGroup)
+            .setMessages(messages)
+            .setConversationCallback(object : ConversationCallback {
+                override fun onMarkAsRead() {
+                    Sender.launch { Telegram.markRead(chat.id) }
+                }
+
+                override fun onTextReply(replyText: String) {
+                    sendFromCar(this@HomeScreen, chat.id, title, replyText)
+                    Sender.launch { Telegram.markRead(chat.id) }
+                }
+            })
+            .addAction(
+                Action.Builder()
+                    .setTitle(text(R.string.car_quick))
+                    .setIcon(carContext.lineIcon(R.drawable.ic_send))
+                    .setOnClickListener { screenManager.push(QuickScreen(carContext, chat.id, title)) }
+                    .build(),
+            )
+            .build()
+    }
+
+    /** Loads the last messages of [shown] chats whose last message changed; the list draws again after. */
+    private fun loadRecent(shown: List<Telegram.ChatInfo>) {
+        shown.forEach { chat ->
+            val last = chat.last?.id ?: return@forEach
+            if (loadedFor[chat.id] == last) return@forEach
+            loadedFor[chat.id] = last
+            lifecycleScope.launch {
+                recent[chat.id] = Telegram.history(chat.id, limit = MESSAGES)
+                invalidate()
+            }
+        }
     }
 
     private companion object {
         const val TAB_MESSAGES = "messages"
         const val TAB_CHATS = "chats"
+        const val SELF = "me"
+        // Android Auto's advice: no more than five messages a conversation.
+        const val MESSAGES = 5
     }
 }
