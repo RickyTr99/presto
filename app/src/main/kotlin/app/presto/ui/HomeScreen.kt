@@ -81,13 +81,12 @@ import app.presto.Installer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.ui.draw.shadow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlin.math.roundToInt
 import android.widget.Toast
@@ -188,7 +187,6 @@ fun HomeScreen() {
         scope.launch { Installer.resume(context) }
         onPauseOrDispose {}
     }
-    val fromPlayStore by Installer.fromPlayStore.collectAsStateWithLifecycle()
     val background = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxSize()) {
         StageBackground()
@@ -211,13 +209,6 @@ fun HomeScreen() {
             tab,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp),
         ) { tab = it }
-        AnimatedVisibility(
-            !fromPlayStore,
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = 12.dp, end = 12.dp, bottom = 88.dp),
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
-        ) { ActivateNotice() }
         PageOverlay(editing) { id -> EditorScreen(id, onClose = { editing = null }) }
         PageOverlay(history) { HistoryScreen(onBack = { history = false }) }
         PageOverlay(addFavorite) {
@@ -232,24 +223,33 @@ fun HomeScreen() {
     }
 }
 
-/** Floats over the bar on every tab until Presto counts as installed by the Play Store (Installer.kt). */
+/**
+ * Under the title of every tab until Presto counts as installed by the Play Store (Installer.kt): without that,
+ * Android Auto doesn't show it. A list item, so it scrolls with the page; it folds away once activated.
+ */
+fun LazyListScope.activateNotice() = item(key = "activate") {
+    val fromPlayStore by Installer.fromPlayStore.collectAsStateWithLifecycle()
+    AnimatedVisibility(!fromPlayStore, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        ActivateCard(Modifier.padding(bottom = 14.dp))
+    }
+}
+
 @Composable
-private fun ActivateNotice() {
+private fun ActivateCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(24.dp)
+    val primary = MaterialTheme.colorScheme.primary
     Row(
-        Modifier.widthIn(max = 480.dp).fillMaxWidth()
-            .shadow(12.dp, shape)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
-            .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        modifier.entrance().fillMaxWidth()
+            .clip(CardShape)
+            .background(primary.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surfaceContainerLow))
+            .border(1.dp, primary.copy(alpha = 0.28f), CardShape)
+            .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Car, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
@@ -258,7 +258,7 @@ private fun ActivateNotice() {
             stringResource(R.string.activate_notice),
             Modifier.weight(1f),
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -297,11 +297,12 @@ private fun SettingsPage(onHistory: () -> Unit) {
     }
     LazyColumn(
         Modifier.tabList(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = barSpace()),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = BarSpace),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { PageTitle(stringResource(R.string.settings_title)) }
         item { Spacer(Modifier.height(10.dp)) }
+        activateNotice()
 
         update?.let { release ->
             item {

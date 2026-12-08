@@ -85,11 +85,12 @@ fun ChatsPage(onAdd: () -> Unit) {
 
     LazyColumn(
         Modifier.tabList(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = barSpace()),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = BarSpace),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { PageTitle(stringResource(R.string.chats_title)) }
         item { Spacer(Modifier.height(10.dp)) }
+        activateNotice()
 
         item { SectionHeader(stringResource(R.string.chats_favorites)) }
         // Four a row, in a card of their own tinted with the theme color, so they stand apart from the

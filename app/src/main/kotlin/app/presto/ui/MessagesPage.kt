@@ -56,10 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.presto.Installer
 import app.presto.R
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.ui.unit.Dp
 import app.presto.messages.History
 import app.presto.messages.Messages
 import app.presto.messages.QuickMessage
@@ -67,17 +64,6 @@ import app.presto.telegram.Telegram
 
 // Room for the floating bar under a page's last row.
 val BarSpace = 112.dp
-
-// More room while the "Activate" notice floats over the bar.
-private val NoticeSpace = 64.dp
-
-/** The room under a page's last row: the bar's, and the notice's while it shows. */
-@Composable
-fun barSpace(): Dp {
-    val fromPlayStore by Installer.fromPlayStore.collectAsStateWithLifecycle()
-    val space by animateDpAsState(if (fromPlayStore) BarSpace else BarSpace + NoticeSpace, label = "barSpace")
-    return space
-}
 
 @Composable
 fun PageTitle(title: String) {
@@ -161,11 +147,12 @@ fun MessagesPage(onOpen: (Long) -> Unit, onNew: () -> Unit) {
     Box(Modifier.fillMaxSize().nestedScroll(scrollWatch)) {
         LazyColumn(
             Modifier.tabList(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = barSpace() + 72.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = statusTop() + TopFade, bottom = BarSpace + 72.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item { PageTitle(stringResource(R.string.messages_title)) }
             item { Spacer(Modifier.height(18.dp)) }
+            activateNotice()
             if (messages.isEmpty()) {
                 item { EmptyCard() }
             }
@@ -197,7 +184,7 @@ fun MessagesPage(onOpen: (Long) -> Unit, onNew: () -> Unit) {
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(end = 20.dp, bottom = barSpace()).pressScale(fabPress),
+                .padding(end = 20.dp, bottom = BarSpace).pressScale(fabPress),
         )
     }
 }
