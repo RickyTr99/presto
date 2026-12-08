@@ -11,11 +11,26 @@ val localProps = Properties().apply {
 }
 
 // Release signing: "signing.properties" in local.properties is the path of a file with
-// storeFile, storePassword, keyAlias and keyPassword. Without it, release builds are unsigned.
+// storeFile, storePassword, keyAlias and keyPassword. In CI the release workflow gives the keystore's path
+// and its password (PRESTO_RELEASE_KEYSTORE, PRESTO_RELEASE_PASSWORD, from the RELEASE_KEYSTORE* secrets).
+// Without either, release builds are unsigned.
 val signingProps = Properties().apply {
     val path = localProps.getProperty("signing.properties")
     if (path != null && file(path).exists()) file(path).inputStream().use { load(it) }
+    val keystore = System.getenv("PRESTO_RELEASE_KEYSTORE")?.takeIf { it.isNotBlank() && file(it).exists() }
+    val password = System.getenv("PRESTO_RELEASE_PASSWORD")?.takeIf { it.isNotBlank() }
+    if (keystore != null && password != null) {
+        setProperty("storeFile", keystore)
+        setProperty("storePassword", password)
+        setProperty("keyAlias", "presto")
+        setProperty("keyPassword", password)
+    }
 }
+
+// A release's version comes from its tag (v1.2.3 → 1.2.3, code 10203), given by the release workflow.
+// Builds without it are development builds before the first release.
+val releaseVersion = System.getenv("PRESTO_VERSION")?.removePrefix("v")?.takeIf { Regex("""\d+\.\d+\.\d+""").matches(it) }
+val releaseVersionCode = releaseVersion?.split('.')?.map(String::toInt)?.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
 
 // Presto's Telegram keys (api_id/api_hash, from my.telegram.org): they identify the app, not an account.
 // Official builds get them from a GitHub Actions secret (TELEGRAM_API_ID/TELEGRAM_API_HASH); who builds
@@ -37,8 +52,8 @@ android {
         applicationId = "app.presto"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.0.1-dev"
+        versionCode = releaseVersionCode ?: 1
+        versionName = releaseVersion ?: "0.0.1-dev"
         buildConfigField("int", "TELEGRAM_API_ID", telegramApiId.toIntOrNull()?.toString() ?: "0")
         buildConfigField("String", "TELEGRAM_API_HASH", "\"${telegramApiHash.filter { it.isLetterOrDigit() }}\"")
         // TDLib is native: only the ABI of today's phones, like DroidNux.
