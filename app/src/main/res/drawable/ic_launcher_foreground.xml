@@ -1,21 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Presto's icon: a slanted P whose bowl is a speech bubble and whose stem is its tail; the top
-     edge runs on to the left as a speed line. Skew and scale are baked into the coordinates
-     (vector drawables cannot skew). Also used as the monochrome layer. -->
+     edge runs on to the left as a speed line. Skew is baked into the coordinates (vector drawables
+     cannot skew). Colours as DroidNux and MoonVibe: dark ground, MoonVibe's blue gradient, white. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M30.27,32.5 L65.53,32.5 C72.18,32.5 76.62,37.89 75.45,44.54 C74.28,51.19 67.93,56.58 61.29,56.58 L56.13,56.58 L42.47,75.5 L48.08,43.68"
-        android:strokeColor="@color/icon_foreground"
-        android:strokeWidth="3.9"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M34.17,44.54 L41.05,44.54"
-        android:strokeColor="@color/icon_foreground"
-        android:strokeWidth="3.9"
-        android:strokeLineCap="round" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.95"
+        android:scaleY="0.95">
+        <path
+            android:pathData="M30.27,32.5 L65.53,32.5 C72.18,32.5 76.62,37.89 75.45,44.54 C74.28,51.19 67.93,56.58 61.29,56.58 L56.13,56.58 L42.47,75.5 L48.08,43.68"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="26.6"
+                    android:startY="24.5"
+                    android:endX="83.5"
+                    android:endY="83.5"
+                    android:startColor="@color/icon_gradient_start"
+                    android:endColor="@color/icon_gradient_end" />
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M34.17,44.54 L41.05,44.54"
+            android:strokeColor="@color/icon_foreground"
+            android:strokeWidth="5"
+            android:strokeLineCap="round" />
+    </group>
 </vector>

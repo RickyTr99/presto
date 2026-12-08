@@ -2,6 +2,8 @@
 <resources>
     <!-- The blue palette's background and accent (ui/theme/Palettes.kt). -->
     <color name="background">#FF121316</color>
-    <color name="icon_background">#FF284777</color>
-    <color name="icon_foreground">#FFD7E3FF</color>
+    <color name="icon_background">#FF1A1B20</color>
+    <color name="icon_foreground">#FFFFFFFF</color>
+    <color name="icon_gradient_start">#FFB4D2FF</color>
+    <color name="icon_gradient_end">#FF5B78E0</color>
 </resources>
