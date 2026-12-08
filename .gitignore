@@ -24,3 +24,6 @@ desktop.ini
 
 # Release
 dist/
+
+# Release key, its password and data (signing/). Never in the repo.
+/signing/
