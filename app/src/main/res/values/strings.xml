@@ -164,6 +164,7 @@
     <string name="car_not_linked">Link Telegram in Presto on your phone</string>
     <string name="car_empty">Add your messages in Presto on your phone</string>
     <string name="car_sending">Sending…</string>
+    <string name="car_sent">Sent</string>
     <string name="car_tap_again">Tap again to send</string>
 
     <!-- Chats -->

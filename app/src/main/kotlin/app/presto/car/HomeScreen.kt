@@ -55,8 +55,10 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     private var favorites = Favorites.list.value
     private var me = Telegram.account.value
     private var sendingId: Long? = null
+    private var sentId: Long? = null
     private var armedId: Long? = null
     private var disarm: Job? = null
+    private var unsent: Job? = null
 
     // The last messages of the chats shown, and the last message each was loaded for.
     private val recent = HashMap<Long, List<Telegram.Msg>>()
@@ -119,18 +121,23 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         if (messages.isEmpty()) return MessageTemplate.Builder(text(R.string.car_empty)).build()
         val items = ItemList.Builder()
         messages.take(carContext.limit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID)).forEach { message ->
-            val title = if (message.picksInCar) text(R.string.car_pick_title) else message.chatTitle.ifBlank { "…" }
-            // While it goes the tile keeps its icon (a loading tile would lose it) and says so.
-            val label = when (message.id) {
-                sendingId -> text(R.string.car_sending)
-                armedId -> text(R.string.car_tap_again)
+            // The message on top, who gets it below; while it goes the tile keeps its picture and says so.
+            val state = when (message.id) {
+                sendingId -> TileImages.State.Sending
+                sentId -> TileImages.State.Sent
+                else -> TileImages.State.Ready
+            }
+            val title = when {
+                state == TileImages.State.Sending -> text(R.string.car_sending)
+                state == TileImages.State.Sent -> text(R.string.car_sent)
+                message.id == armedId -> text(R.string.car_tap_again)
                 else -> message.carLabel
             }
-            val icon = CarIcon.Builder(IconCompat.createWithResource(carContext, message.icon.drawable)).setTint(carContext.accent()).build()
+            val recipient = if (message.picksInCar) text(R.string.car_pick_title) else message.chatTitle.ifBlank { "…" }
             val item = GridItem.Builder()
                 .setTitle(title)
-                .setText(label)
-                .setImage(icon, GridItem.IMAGE_TYPE_LARGE)
+                .setText(recipient)
+                .setImage(TileImages.icon(carContext, message, state, ::invalidate), GridItem.IMAGE_TYPE_LARGE)
                 .setOnClickListener { onTap(message) }
             items.addItem(item.build())
         }
@@ -159,8 +166,17 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         armedId = null
         sendingId = message.id
         invalidate()
-        sendFromCar(this, message.chatId, message.chatTitle, message.text) {
+        sendFromCar(this, message.chatId, message.chatTitle, message.text) { result ->
             sendingId = null
+            if (result == Telegram.SendResult.Sent) {
+                sentId = message.id
+                unsent?.cancel()
+                unsent = lifecycleScope.launch {
+                    delay(2_000)
+                    sentId = null
+                    invalidate()
+                }
+            }
             invalidate()
         }
     }
