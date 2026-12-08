@@ -21,8 +21,10 @@ session stays on the phone.
 
 ## Installing on Android Auto
 
-Presto is distributed as an APK from the GitHub releases, not from the Play Store. Android Auto only shows apps from
-the Play Store unless you turn on **Unknown sources**:
+Presto is distributed as an APK from the GitHub releases, not from the Play Store. Android Auto 17 and later
+refuse sideloaded apps built with the Car App Library, even with **Unknown sources** on: Presto has to look as if it
+came from the Play Store. Install it with [KingInstaller](https://github.com/fcaronte/KingInstaller), which sets the
+Play Store as the installer, and install every update the same way. Then, in Android Auto:
 
 1. Android Auto settings → tap **Version** ten times to enable developer settings;
 2. menu ⋮ → **Developer settings** → turn on **Unknown sources**.
