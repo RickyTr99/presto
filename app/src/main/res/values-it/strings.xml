@@ -202,8 +202,6 @@
     <string name="chats_car_recent">Chat recenti</string>
     <string name="chats_car_messages">Messaggi per chat</string>
     <string name="chats_hide_muted">Nascondi silenziate</string>
-    <string name="chats_move_earlier">Sposta prima</string>
-    <string name="chats_move_later">Sposta dopo</string>
     <string name="chats_none_short">No</string>
     <string name="position_none">Posizione non trovata: la localizzazione è attiva?</string>
     <string name="position_denied">Presto non ha il permesso per la posizione</string>

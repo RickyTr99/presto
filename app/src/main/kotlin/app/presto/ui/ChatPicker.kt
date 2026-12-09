@@ -99,7 +99,7 @@ fun ChatPicker(onPick: (Telegram.ChatInfo) -> Unit, onBack: () -> Unit) {
         if (words.isEmpty()) chats else chats.filter { chat -> words.all { it in chat.title.lowercase() } }
     }
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing),
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         TopBar(stringResource(R.string.picker_title), onBack)
         PrestoTextField(

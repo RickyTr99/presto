@@ -47,7 +47,7 @@ fun HistoryScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val history by History.list.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         TopBar(stringResource(R.string.history_title), onBack) {
             if (history.isNotEmpty()) TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.history_clear)) }
         }

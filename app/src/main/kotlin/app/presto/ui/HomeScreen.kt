@@ -97,6 +97,12 @@ import app.presto.R
 import app.presto.Settings
 import app.presto.ui.theme.FixedPalettes
 import app.presto.ui.theme.ThemeColor
+import app.presto.messages.QuickIcon
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 
 /** Whether this tab's page is the one showing: the hidden ones stay composed and must leave Back alone. */
 val LocalTabShown = staticCompositionLocalOf { true }
@@ -438,7 +444,10 @@ private fun RestoreDialog(contents: Backup.Contents, onDone: () -> Unit) {
     )
 }
 
-/** One dot per theme color: the dynamic one shows the wallpaper's three accents. */
+/**
+ * One dot per theme color: the dynamic one shows the wallpaper's three accents. The chosen one draws in from a
+ * ring that fades in around it, and a check grows on it, as in DroidNux; the old one gives both back.
+ */
 @Composable
 private fun ThemeSwatches(current: String, onPick: (String) -> Unit) {
     val context = LocalContext.current
@@ -446,17 +455,40 @@ private fun ThemeSwatches(current: String, onPick: (String) -> Unit) {
         ThemeColor.choices.forEach { choice ->
             val selected = choice == current
             val name = stringResource(colorName(choice))
+            val shown by animateFloatAsState(
+                if (selected) 1f else 0f,
+                if (selected) spring(dampingRatio = 0.55f, stiffness = 500f) else tween(200),
+                label = "swatch",
+            )
+            val ring = MaterialTheme.colorScheme.onSurface
+            val brush = remember(choice) { swatch(context, choice) }
             Box(
                 Modifier.weight(1f).aspectRatio(1f)
-                    .then(
-                        if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape).padding(4.dp)
-                        else Modifier,
-                    )
                     .clip(CircleShape)
-                    .background(swatch(context, choice))
                     .selectable(selected, role = Role.RadioButton, onClick = { onPick(choice) })
-                    .semantics { contentDescription = name },
-            )
+                    .semantics { contentDescription = name }
+                    .drawBehind {
+                        val ringWidth = 2.dp.toPx()
+                        val reach = size.minDimension / 2
+                        if (shown > 0.01f) {
+                            drawCircle(ring.copy(alpha = ring.alpha * shown.coerceIn(0f, 1f)), reach - ringWidth / 2, style = Stroke(ringWidth))
+                        }
+                        // Full size when not chosen; inside the ring, a gap away, when chosen.
+                        drawCircle(brush, reach - (ringWidth + 4.dp.toPx()) * shown.coerceIn(0f, 1.1f))
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.of(QuickIcon.Ok),
+                    null,
+                    tint = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.size(18.dp).graphicsLayer {
+                        alpha = shown.coerceIn(0f, 1f)
+                        scaleX = 0.5f + 0.5f * shown
+                        scaleY = 0.5f + 0.5f * shown
+                    },
+                )
+            }
         }
     }
 }

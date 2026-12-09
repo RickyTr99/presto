@@ -41,6 +41,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -166,7 +179,7 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
 
     BackHandler { if (changed) dialog = Dialog.Discard else onClose() }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         TopBar(
             stringResource(if (original == null) R.string.editor_new else R.string.editor_edit),
             onBack = { if (changed) dialog = Dialog.Discard else onClose() },
@@ -180,14 +193,28 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
             Spacer(Modifier.height(ListFade - 8.dp))
             FieldLabel(stringResource(R.string.editor_to))
             TwoWay(pickInCar, R.string.editor_fixed_chat, R.string.editor_pick_in_car) { pickInCar = it }
-            if (pickInCar) FavoritesRow() else RecipientRow(title, chat) { picking = true }
+            // The row under the choice follows the pill: in from the side it went to, the old one out the other.
+            AnimatedContent(
+                pickInCar,
+                transitionSpec = {
+                    val side = if (targetState) 1 else -1
+                    (slideInHorizontally(tween(380, easing = SpringEasing)) { side * it / 6 } + fadeIn(tween(220, 60)))
+                        .togetherWith(slideOutHorizontally(tween(260, easing = SpringEasing)) { -side * it / 6 } + fadeOut(tween(160)))
+                        .using(SizeTransform(clip = false))
+                },
+                label = "recipient",
+            ) { inCar ->
+                if (inCar) FavoritesRow() else RecipientRow(title, chat) { picking = true }
+            }
 
             Spacer(Modifier.height(12.dp))
             FieldLabel(stringResource(R.string.editor_what))
             TwoWay(location, R.string.editor_text, R.string.content_location, ::setLocation)
 
             Spacer(Modifier.height(12.dp))
-            FieldLabel(stringResource(if (location) R.string.editor_text_after else R.string.editor_text))
+            Crossfade(location, animationSpec = tween(220), label = "textLabel") {
+                FieldLabel(stringResource(if (it) R.string.editor_text_after else R.string.editor_text))
+            }
             PrestoTextField(
                 text,
                 { text = it.take(4000) },
@@ -355,32 +382,44 @@ private fun RecipientRow(title: String, chat: Telegram.ChatInfo?, onClick: () ->
     }
 }
 
-/** Two choices ("Fixed chat" or "Choose in the car"; text or place): two halves of a pill, the chosen one filled. */
+/**
+ * Two choices ("Fixed chat" or "Choose in the car"; text or place): two halves of a pill, the chosen one filled.
+ * The fill slides across, the check opens in front of the new choice and folds away from the old one.
+ */
 @Composable
 private fun TwoWay(second: Boolean, @StringRes first: Int, @StringRes other: Int, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(4.dp),
-    ) {
-        listOf(false to first, true to other).forEach { (value, name) ->
-            val selected = value == second
-            Row(
-                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp))
-                    .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                    .selectable(selected, role = Role.RadioButton, onClick = { onChange(value) }),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+    val names = listOf(first, other)
+    PillChoices(
+        count = 2,
+        selected = if (second) 1 else 0,
+        pill = MaterialTheme.colorScheme.secondaryContainer,
+        pillShape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(4.dp),
+        fill = true,
+    ) { index, place ->
+        val selected = (index == 1) == second
+        val color by animateColorAsState(
+            if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            tween(250),
+            label = "twoWay",
+        )
+        Row(
+            place.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp))
+                .selectable(selected, role = Role.RadioButton, onClick = { onChange(index == 1) }),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnimatedVisibility(
+                selected,
+                enter = expandHorizontally(tween(300, easing = SpringEasing)) + fadeIn(tween(200, 80)) + scaleIn(tween(300, easing = SpringEasing), 0.4f),
+                exit = shrinkHorizontally(tween(260, easing = SpringEasing)) + fadeOut(tween(120)) + scaleOut(tween(200), 0.4f),
             ) {
-                if (selected) {
-                    Icon(Icons.of(QuickIcon.Ok), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Row {
+                    Icon(Icons.of(QuickIcon.Ok), null, Modifier.size(18.dp), tint = color)
                     Spacer(Modifier.size(8.dp))
                 }
-                Text(
-                    stringResource(name),
-                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                )
             }
+            Text(stringResource(names[index]), color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -436,19 +475,44 @@ private fun IconGrid(current: QuickIcon, onPick: (QuickIcon) -> Unit) {
                 row.forEach { icon ->
                     val selected = icon == current
                     val shape = RoundedCornerShape(14.dp)
+                    // The new one fills in and its icon pops; the old one fades back.
+                    val background by animateColorAsState(
+                        if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        tween(250),
+                        label = "iconCell",
+                    )
+                    val outline by animateColorAsState(
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0f),
+                        tween(250),
+                        label = "iconOutline",
+                    )
+                    val tint by animateColorAsState(
+                        if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tween(250),
+                        label = "iconTint",
+                    )
+                    val pop by animateFloatAsState(
+                        if (selected) 1.15f else 1f,
+                        if (selected) spring(dampingRatio = 0.45f, stiffness = 500f) else tween(200),
+                        label = "iconPop",
+                    )
+                    val press = rememberPress(0.92f)
                     Box(
-                        Modifier.weight(1f).height(52.dp).clip(shape)
-                            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
-                            .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
-                            .selectable(selected, role = Role.RadioButton, onClick = { onPick(icon) })
+                        Modifier.weight(1f).height(52.dp).pressScale(press).clip(shape)
+                            .background(background)
+                            .border(2.dp, outline, shape)
+                            .selectable(selected, press.source, press.indication, role = Role.RadioButton, onClick = { onPick(icon) })
                             .semantics { contentDescription = names.getValue(icon) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.of(icon),
                             null,
-                            tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
+                            tint = tint,
+                            modifier = Modifier.size(22.dp).graphicsLayer {
+                                scaleX = pop
+                                scaleY = pop
+                            },
                         )
                     }
                 }

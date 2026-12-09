@@ -203,8 +203,6 @@
     <string name="chats_car_recent">Recent chats</string>
     <string name="chats_car_messages">Messages per chat</string>
     <string name="chats_hide_muted">Hide muted</string>
-    <string name="chats_move_earlier">Move earlier</string>
-    <string name="chats_move_later">Move later</string>
     <string name="chats_none_short">No</string>
     <string name="position_none">Location unknown: is location on?</string>
     <string name="position_denied">Presto may not use the location</string>

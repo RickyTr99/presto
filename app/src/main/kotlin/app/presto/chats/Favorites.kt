@@ -30,13 +30,11 @@ object Favorites {
 
     fun contains(chatId: Long) = _list.value.any { it.chatId == chatId }
 
-    /** Moves [chatId] [by] places (negative: earlier), within the list. */
-    fun move(chatId: Long, by: Int) {
+    /** Puts the favorites in the order of [chatIds] (dragged on the phone); any left out keep their place at the end. */
+    fun reorder(chatIds: List<Long>) {
         _list.update { list ->
-            val from = list.indexOfFirst { it.chatId == chatId }
-            if (from < 0) return@update list
-            val to = (from + by).coerceIn(0, list.lastIndex)
-            list.toMutableList().apply { add(to, removeAt(from)) }
+            val byId = list.associateBy { it.chatId }
+            chatIds.mapNotNull { byId[it] } + list.filter { it.chatId !in chatIds }
         }
         store.save(_list.value)
     }

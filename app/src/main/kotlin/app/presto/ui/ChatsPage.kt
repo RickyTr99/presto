@@ -1,6 +1,16 @@
 package app.presto.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
@@ -109,14 +119,20 @@ fun ChatsPage(onAdd: () -> Unit) {
                     .border(1.dp, primary.copy(alpha = 0.22f), CardShape)
                     .padding(horizontal = 6.dp, vertical = 12.dp),
             ) {
-                AnimatedGrid(keys, columns = 4, rowGap = 8.dp) { key ->
+                AnimatedGrid(
+                    keys,
+                    columns = 4,
+                    rowGap = 8.dp,
+                    movable = favorites.size,
+                    onMove = { order -> Favorites.reorder(order.filterIsInstance<Long>()) },
+                ) { key ->
                     val favorite = byChat[key]
                     if (favorite == null) {
                         AddBubble(onAdd)
                     } else {
                         val chat = byId[favorite.chatId]
                         val title = chat?.let { chatTitle(it, me) } ?: favorite.title
-                        FavoriteBubble(favorite, title, chat, favorites.indexOf(favorite), favorites.size)
+                        FavoriteBubble(favorite, title, chat)
                     }
                 }
             }
@@ -148,29 +164,117 @@ fun ChatsPage(onAdd: () -> Unit) {
 private const val AddKey = "add"
 
 /**
+ * A cell being dragged through the grid: a copy of the order, changed as the cell passes over another one's
+ * place, given to the grid's owner when the finger lifts.
+ */
+private class GridDrag {
+    val order = mutableStateListOf<Any>()
+    var key by mutableStateOf<Any?>(null)
+    /** How far the finger has gone since the hold, and where the cell was then. */
+    var offset by mutableStateOf(Offset.Zero)
+    var origin = IntOffset.Zero
+    /** The grid's measures, from its last layout: a cell's width, a row's height with its gap, the farthest a cell goes. */
+    var cell = 0
+    var row = 0
+    var limit = IntOffset.Zero
+}
+
+/**
  * Cells [columns] a row that glide to their new place when the order changes (moved, added, taken off), and
- * grow in when new. Each cell keeps its state by its key.
+ * grow in when new. Each cell keeps its state by its key. The first [movable] can be held and dragged to another
+ * place among them; the new order goes to [onMove] when the finger lifts.
  */
 @Composable
-private fun AnimatedGrid(keys: List<Any>, columns: Int, rowGap: Dp, cell: @Composable (Any) -> Unit) {
+private fun AnimatedGrid(
+    keys: List<Any>,
+    columns: Int,
+    rowGap: Dp,
+    movable: Int,
+    onMove: (List<Any>) -> Unit,
+    cell: @Composable (Any) -> Unit,
+) {
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val spots = remember { mutableMapOf<Any, Animatable<IntOffset, AnimationVector2D>>() }
+    val drag = remember { GridDrag() }
+    // The gestures outlive a composition: they read these as they are now.
+    val currentKeys by rememberUpdatedState(keys)
+    val currentMovable by rememberUpdatedState(movable)
+    val currentOnMove by rememberUpdatedState(onMove)
+    val shownKeys = if (drag.key != null) drag.order else keys
     // Cells there from the start just appear; the ones added later grow in.
     val shown = remember { object { var keys: Set<Any>? = null } }
     val before = shown.keys
     SideEffect { shown.keys = keys.toSet() }
+
+    fun start(key: Any) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        drag.order.clear()
+        drag.order.addAll(currentKeys)
+        drag.origin = spots[key]?.value ?: IntOffset.Zero
+        drag.offset = Offset.Zero
+        drag.key = key
+    }
+
+    fun move(by: Offset) {
+        val key = drag.key ?: return
+        drag.offset += by
+        if (drag.cell == 0 || drag.row == 0) return
+        // The place under the cell's middle, among the movable ones.
+        val x = drag.origin.x + drag.offset.x + drag.cell / 2f
+        val y = drag.origin.y + drag.offset.y + drag.row / 2f
+        val column = (x / drag.cell).toInt().coerceIn(0, columns - 1)
+        val line = (y / drag.row).toInt().coerceAtLeast(0)
+        val to = (line * columns + column).coerceIn(0, (currentMovable - 1).coerceAtLeast(0))
+        val from = drag.order.indexOf(key)
+        if (from >= 0 && to != from) {
+            drag.order.add(to, drag.order.removeAt(from))
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+    }
+
+    fun end() {
+        val key = drag.key ?: return
+        // It glides from where the finger left it to its new place.
+        spots[key] = Animatable(dropped(drag), IntOffset.VectorConverter)
+        // Saved first, so the grid never shows the old order for a frame.
+        currentOnMove(drag.order.toList())
+        drag.key = null
+        drag.offset = Offset.Zero
+    }
+
     Layout(
         content = {
-            keys.forEach { key ->
+            shownKeys.forEach { key ->
                 key(key) {
                     val grow = remember { Animatable(if (before == null || key in before) 1f else 0f) }
                     LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 400f)) }
+                    val lifted by animateFloatAsState(if (drag.key == key) 1f else 0f, tween(200, easing = SpringEasing), label = "lift")
+                    val index = shownKeys.indexOf(key)
                     Box(
-                        Modifier.layoutId(key).graphicsLayer {
-                            alpha = grow.value.coerceIn(0f, 1f)
-                            scaleX = 0.6f + 0.4f * grow.value
-                            scaleY = 0.6f + 0.4f * grow.value
-                        },
+                        Modifier.layoutId(key)
+                            .graphicsLayer {
+                                alpha = grow.value.coerceIn(0f, 1f)
+                                scaleX = 0.6f + 0.4f * grow.value + 0.1f * lifted
+                                scaleY = 0.6f + 0.4f * grow.value + 0.1f * lifted
+                            }
+                            .then(
+                                if (index < movable) {
+                                    Modifier.pointerInput(key) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { start(key) },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                move(amount)
+                                            },
+                                            onDragEnd = ::end,
+                                            onDragCancel = ::end,
+                                        )
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         contentAlignment = Alignment.TopCenter,
                     ) { cell(key) }
                 }
@@ -181,46 +285,44 @@ private fun AnimatedGrid(keys: List<Any>, columns: Int, rowGap: Dp, cell: @Compo
         val placeables = measurables.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
         val rows = placeables.chunked(columns).map { row -> row.maxOf { it.height } }
         val gap = rowGap.roundToPx()
-        spots.keys.retainAll(keys.toSet())
-        layout(constraints.maxWidth, rows.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
+        val height = rows.sum() + gap * (rows.size - 1).coerceAtLeast(0)
+        drag.cell = width
+        drag.row = (rows.firstOrNull() ?: 0) + gap
+        drag.limit = IntOffset(constraints.maxWidth - width, height - (rows.lastOrNull() ?: 0))
+        spots.keys.retainAll(shownKeys.toSet())
+        layout(constraints.maxWidth, height) {
             var y = 0
             placeables.forEachIndexed { index, placeable ->
                 val column = index % columns
                 if (index > 0 && column == 0) y += rows[index / columns - 1] + gap
                 val target = IntOffset(column * width, y)
-                val spot = spots.getOrPut(measurables[index].layoutId!!) { Animatable(target, IntOffset.VectorConverter) }
-                if (spot.targetValue != target) scope.launch { spot.animateTo(target, tween(380, easing = SpringEasing)) }
-                placeable.place(spot.value)
+                val key = measurables[index].layoutId!!
+                val spot = spots.getOrPut(key) { Animatable(target, IntOffset.VectorConverter) }
+                if (key == drag.key) {
+                    // Under the finger, over the others.
+                    placeable.place(dropped(drag), zIndex = 1f)
+                } else {
+                    if (spot.targetValue != target) scope.launch { spot.animateTo(target, tween(380, easing = SpringEasing)) }
+                    placeable.place(spot.value)
+                }
             }
         }
     }
 }
 
-/** A favorite: its photo and name; a tap opens what can be done with it (move it, take it off). */
+/** Where the dragged cell is drawn: where it was plus how far the finger went, kept inside the grid. */
+private fun dropped(drag: GridDrag) = IntOffset(
+    (drag.origin.x + drag.offset.x.roundToInt()).coerceIn(0, drag.limit.x.coerceAtLeast(0)),
+    (drag.origin.y + drag.offset.y.roundToInt()).coerceIn(0, drag.limit.y.coerceAtLeast(0)),
+)
+
+/** A favorite: its photo and name; a tap opens the way to take it off, a hold moves it. */
 @Composable
-private fun FavoriteBubble(favorite: Favorite, title: String, chat: Telegram.ChatInfo?, index: Int, count: Int) {
+private fun FavoriteBubble(favorite: Favorite, title: String, chat: Telegram.ChatInfo?) {
     var menu by remember { mutableStateOf(false) }
     Box {
         Bubble(title, onClick = { menu = true }) { ChatAvatar(title, chat?.photo, favorite.chatId, size = 60.dp) }
         DropdownMenu(menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(16.dp)) {
-            if (index > 0) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.chats_move_earlier)) },
-                    onClick = {
-                        menu = false
-                        Favorites.move(favorite.chatId, -1)
-                    },
-                )
-            }
-            if (index < count - 1) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.chats_move_later)) },
-                    onClick = {
-                        menu = false
-                        Favorites.move(favorite.chatId, 1)
-                    },
-                )
-            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.chat_remove_favorite), color = MaterialTheme.colorScheme.error) },
                 onClick = {
@@ -262,30 +364,37 @@ private fun Bubble(
     }
 }
 
-/** A row with a few numbers to choose from, side by side; 0 reads "No". */
+/** A row with a few numbers to choose from, side by side; 0 reads "No". The fill slides to the one picked. */
 @Composable
 private fun ChoiceRow(title: String, choices: List<Int>, current: Int, onPick: (Int) -> Unit) {
     InfoRow(title) {
-        Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.background).padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            choices.forEach { value ->
-                val selected = value == current
-                Box(
-                    Modifier.clip(RoundedCornerShape(9.dp))
-                        .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                        .selectable(selected, role = Role.RadioButton, onClick = { onPick(value) })
-                        .padding(horizontal = 11.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        if (value == 0) stringResource(R.string.chats_none_short) else value.toString(),
-                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
+        PillChoices(
+            count = choices.size,
+            selected = choices.indexOf(current).coerceAtLeast(0),
+            pill = MaterialTheme.colorScheme.primaryContainer,
+            pillShape = RoundedCornerShape(9.dp),
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.background).padding(3.dp),
+            spacing = 2.dp,
+        ) { index, place ->
+            val value = choices[index]
+            val selected = value == current
+            val color by animateColorAsState(
+                if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                tween(250),
+                label = "choice",
+            )
+            Box(
+                place.clip(RoundedCornerShape(9.dp))
+                    .selectable(selected, role = Role.RadioButton, onClick = { onPick(value) })
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (value == 0) stringResource(R.string.chats_none_short) else value.toString(),
+                    color = color,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         }
     }

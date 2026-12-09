@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -37,10 +38,24 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import kotlinx.coroutines.launch
 
 /**
  * A page opened over the tabs (editor, history, chat picker): it comes in from the right, a short way, fading in,
- * and leaves the same way. [value] null = closed; the last one stays drawn while it leaves.
+ * and leaves the same way. Only its content moves: the stage behind it, the same as the tabs', just fades, so no
+ * edge of the page shows while it slides. [value] null = closed; the last one stays drawn while it leaves.
  */
 @Composable
 fun <T : Any> PageOverlay(value: T?, content: @Composable (T) -> Unit) {
@@ -48,10 +63,69 @@ fun <T : Any> PageOverlay(value: T?, content: @Composable (T) -> Unit) {
     if (value != null) last.value = value
     AnimatedVisibility(
         visible = value != null,
-        enter = slideInHorizontally(tween(380, easing = SpringEasing)) { it / 5 } + fadeIn(tween(220)),
-        exit = slideOutHorizontally(tween(260, easing = SpringEasing)) { it / 5 } + fadeOut(tween(200)),
+        enter = fadeIn(tween(220)),
+        exit = fadeOut(tween(200)),
     ) {
-        last.value?.let { content(it) }
+        Box(Modifier.fillMaxSize()) {
+            StageBackground()
+            Box(
+                Modifier.fillMaxSize().animateEnterExit(
+                    enter = slideInHorizontally(tween(380, easing = SpringEasing)) { it / 5 },
+                    exit = slideOutHorizontally(tween(260, easing = SpringEasing)) { it / 5 },
+                ),
+            ) {
+                last.value?.let { content(it) }
+            }
+        }
+    }
+}
+
+/**
+ * Choices side by side with a pill behind the chosen one, which slides (and stretches to its width) to the next
+ * one picked. [item] draws choice i; the modifier it gets must go on the choice, so the pill knows where it is.
+ */
+@Composable
+fun PillChoices(
+    count: Int,
+    selected: Int,
+    pill: Color,
+    pillShape: Shape,
+    modifier: Modifier = Modifier,
+    spacing: Dp = 0.dp,
+    // The choices share the whole width (each with its weight), instead of keeping to their own.
+    fill: Boolean = false,
+    item:@Composable RowScope.(index: Int, place: Modifier) -> Unit,
+) {
+    // Where each choice is, left edge and width, in pixels.
+    val spots = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val x = remember { Animatable(0f) }
+    val width = remember { Animatable(0f) }
+    val target = spots[selected]
+    LaunchedEffect(target) {
+        val (toX, toWidth) = target ?: return@LaunchedEffect
+        if (width.value == 0f) {
+            x.snapTo(toX)
+            width.snapTo(toWidth)
+        } else {
+            launch { x.animateTo(toX, tween(380, easing = SpringEasing)) }
+            width.animateTo(toWidth, tween(380, easing = SpringEasing))
+        }
+    }
+    Box(modifier) {
+        Box(
+            Modifier.matchParentSize().drawBehind {
+                if (width.value > 0f) {
+                    translate(left = x.value) {
+                        drawOutline(pillShape.createOutline(Size(width.value, size.height), layoutDirection, this), pill)
+                    }
+                }
+            },
+        )
+        Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(spacing)) {
+            repeat(count) { index ->
+                item(index, Modifier.onPlaced { spots[index] = it.positionInParent().x to it.size.width.toFloat() })
+            }
+        }
     }
 }
 
