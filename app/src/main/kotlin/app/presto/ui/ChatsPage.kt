@@ -1,7 +1,9 @@
 package app.presto.ui
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.runtime.mutableStateListOf
@@ -375,25 +377,22 @@ private fun ChoiceRow(title: String, choices: List<Int>, current: Int, onPick: (
             pillShape = RoundedCornerShape(9.dp),
             modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.background).padding(3.dp),
             spacing = 2.dp,
-        ) { index, place ->
+        ) { index, place, cover ->
             val value = choices[index]
             val selected = value == current
-            val color by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                tween(250),
-                label = "choice",
-            )
+            val on = MaterialTheme.colorScheme.onPrimaryContainer
+            val off = MaterialTheme.colorScheme.onSurfaceVariant
             Box(
-                place.clip(RoundedCornerShape(9.dp))
-                    .selectable(selected, role = Role.RadioButton, onClick = { onPick(value) })
+                // No ripple: the sliding fill is the feedback.
+                place.selectable(selected, interactionSource = null, indication = null, role = Role.RadioButton, onClick = { onPick(value) })
                     .padding(horizontal = 11.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                BasicText(
                     if (value == 0) stringResource(R.string.chats_none_short) else value.toString(),
-                    color = color,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                    color = { lerp(off, on, cover()) },
+                    maxLines = 1,
                 )
             }
         }

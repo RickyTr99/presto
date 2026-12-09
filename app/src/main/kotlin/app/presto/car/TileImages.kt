@@ -34,7 +34,8 @@ import kotlin.math.min
 /**
  * The images of the quick messages' tiles in the car: the recipient's photo (or a colored circle with
  * the initial), round, and the message's icon in a badge at the bottom right. "To whom?" messages
- * show their icon alone. While sending, a ring around a smaller photo; once sent, a check in the badge.
+ * show their icon alone. While sending, a ring around a smaller photo that fills as the send goes on ([progress],
+ * 0 to 1); once sent, a check in the badge.
  * Android Auto takes a bitmap as it is, so Presto draws all of it.
  */
 object TileImages {
@@ -59,7 +60,7 @@ object TileImages {
         0xFFB8A35C.toInt(), 0xFFB87479.toInt(), 0xFF5F9EA6.toInt(),
     )
 
-    fun icon(context: Context, message: QuickMessage, state: State, onLoaded: () -> Unit): CarIcon {
+    fun icon(context: Context, message: QuickMessage, state: State, onLoaded: () -> Unit, progress: Float = 0f): CarIcon {
         val chat = if (message.picksInCar) null else Telegram.chat(message.chatId)
         val photo = chat?.photo?.let { photos[it.fileId] }
         if (chat?.photo != null && photo == null) load(chat.photo, onLoaded)
@@ -67,8 +68,11 @@ object TileImages {
         val accent = colors.primary.toArgb()
         val onAccent = colors.onPrimary.toArgb()
         val key = "${message.chatId}:${chat?.photo?.fileId?.takeIf { photo != null }}:${message.icon}:${message.chatTitle}:$state:$accent"
-        val image = images.getOrPut(key) {
-            IconCompat.createWithBitmap(draw(context, message, photo, state, accent, onAccent))
+        // The sending ring changes at every step: drawn each time, not kept.
+        val image = if (state == State.Sending) {
+            IconCompat.createWithBitmap(draw(context, message, photo, state, accent, onAccent, progress))
+        } else {
+            images.getOrPut(key) { IconCompat.createWithBitmap(draw(context, message, photo, state, accent, onAccent, 0f)) }
         }
         return CarIcon.Builder(image).build()
     }
@@ -86,7 +90,7 @@ object TileImages {
         }
     }
 
-    private fun draw(context: Context, message: QuickMessage, photo: Bitmap?, state: State, accent: Int, onAccent: Int): Bitmap {
+    private fun draw(context: Context, message: QuickMessage, photo: Bitmap?, state: State, accent: Int, onAccent: Int, progress: Float): Bitmap {
         val out = createBitmap(SIZE, SIZE)
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -133,7 +137,11 @@ object TileImages {
                 color = 0xE6FFFFFF.toInt()
             }
             val rr = FACE - 1f
-            canvas.drawArc(RectF(CENTER - rr, CENTER - rr, CENTER + rr, CENTER + rr), -90f, 120f, false, ring)
+            val box = RectF(CENTER - rr, CENTER - rr, CENTER + rr, CENTER + rr)
+            // The track, faint all round, and over it what is done so far in the theme color.
+            canvas.drawArc(box, 0f, 360f, false, Paint(ring).apply { color = 0x33FFFFFF })
+            ring.color = accent
+            canvas.drawArc(box, -90f, 360f * progress.coerceIn(0.02f, 1f), false, ring)
         }
 
         // The badge: the message's icon, or the check once sent. "To whom?" has its icon in the face already.

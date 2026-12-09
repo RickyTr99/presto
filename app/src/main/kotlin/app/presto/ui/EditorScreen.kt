@@ -41,18 +41,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
+import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -193,13 +192,14 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
             Spacer(Modifier.height(ListFade - 8.dp))
             FieldLabel(stringResource(R.string.editor_to))
             TwoWay(pickInCar, R.string.editor_fixed_chat, R.string.editor_pick_in_car) { pickInCar = it }
-            // The row under the choice follows the pill: in from the side it went to, the old one out the other.
+            // The row under the choice follows the pill: the old one goes first, then the new one comes in from
+            // the side the pill went to; never both at once, so nothing shows through.
             AnimatedContent(
                 pickInCar,
                 transitionSpec = {
                     val side = if (targetState) 1 else -1
-                    (slideInHorizontally(tween(380, easing = SpringEasing)) { side * it / 6 } + fadeIn(tween(220, 60)))
-                        .togetherWith(slideOutHorizontally(tween(260, easing = SpringEasing)) { -side * it / 6 } + fadeOut(tween(160)))
+                    (slideInHorizontally(tween(320, 90, SpringEasing)) { side * it / 10 } + fadeIn(tween(200, 90)))
+                        .togetherWith(fadeOut(tween(90)))
                         .using(SizeTransform(clip = false))
                 },
                 label = "recipient",
@@ -212,7 +212,11 @@ fun EditorScreen(id: Long, onClose: () -> Unit) {
             TwoWay(location, R.string.editor_text, R.string.content_location, ::setLocation)
 
             Spacer(Modifier.height(12.dp))
-            Crossfade(location, animationSpec = tween(220), label = "textLabel") {
+            AnimatedContent(
+                location,
+                transitionSpec = { fadeIn(tween(200, 90)).togetherWith(fadeOut(tween(90))) },
+                label = "textLabel",
+            ) {
                 FieldLabel(stringResource(if (it) R.string.editor_text_after else R.string.editor_text))
             }
             PrestoTextField(
@@ -384,11 +388,13 @@ private fun RecipientRow(title: String, chat: Telegram.ChatInfo?, onClick: () ->
 
 /**
  * Two choices ("Fixed chat" or "Choose in the car"; text or place): two halves of a pill, the chosen one filled.
- * The fill slides across, the check opens in front of the new choice and folds away from the old one.
+ * The fill slides across; each half takes its color, and its check opens, as the fill passes under it.
  */
 @Composable
 private fun TwoWay(second: Boolean, @StringRes first: Int, @StringRes other: Int, onChange: (Boolean) -> Unit) {
     val names = listOf(first, other)
+    val on = MaterialTheme.colorScheme.onSecondaryContainer
+    val off = MaterialTheme.colorScheme.onSurfaceVariant
     PillChoices(
         count = 2,
         selected = if (second) 1 else 0,
@@ -396,30 +402,40 @@ private fun TwoWay(second: Boolean, @StringRes first: Int, @StringRes other: Int
         pillShape = RoundedCornerShape(22.dp),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(4.dp),
         fill = true,
-    ) { index, place ->
+    ) { index, place, cover ->
         val selected = (index == 1) == second
-        val color by animateColorAsState(
-            if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            tween(250),
-            label = "twoWay",
-        )
+        val color = ColorProducer { lerp(off, on, cover()) }
         Row(
-            place.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp))
-                .selectable(selected, role = Role.RadioButton, onClick = { onChange(index == 1) }),
+            // No ripple: the sliding fill is the feedback, as in the bottom bar.
+            place.weight(1f).height(44.dp)
+                .selectable(selected, interactionSource = null, indication = null, role = Role.RadioButton, onClick = { onChange(index == 1) }),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AnimatedVisibility(
-                selected,
-                enter = expandHorizontally(tween(300, easing = SpringEasing)) + fadeIn(tween(200, 80)) + scaleIn(tween(300, easing = SpringEasing), 0.4f),
-                exit = shrinkHorizontally(tween(260, easing = SpringEasing)) + fadeOut(tween(120)) + scaleOut(tween(200), 0.4f),
+            // The check and its gap, as wide as the fill is over this half.
+            Box(
+                Modifier
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val shown = (placeable.width * cover()).roundToInt()
+                        layout(shown, placeable.height) { placeable.place(0, 0) }
+                    }
+                    .graphicsLayer {
+                        val c = cover()
+                        alpha = c
+                        scaleX = 0.4f + 0.6f * c
+                        scaleY = 0.4f + 0.6f * c
+                    }
+                    .padding(end = 8.dp),
             ) {
-                Row {
-                    Icon(Icons.of(QuickIcon.Ok), null, Modifier.size(18.dp), tint = color)
-                    Spacer(Modifier.size(8.dp))
-                }
+                Icon(Icons.of(QuickIcon.Ok), null, Modifier.size(18.dp), tint = on)
             }
-            Text(stringResource(names[index]), color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            BasicText(
+                stringResource(names[index]),
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                color = color,
+                maxLines = 1,
+            )
         }
     }
 }

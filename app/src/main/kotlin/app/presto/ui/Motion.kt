@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
@@ -82,7 +83,9 @@ fun <T : Any> PageOverlay(value: T?, content: @Composable (T) -> Unit) {
 
 /**
  * Choices side by side with a pill behind the chosen one, which slides (and stretches to its width) to the next
- * one picked. [item] draws choice i; the modifier it gets must go on the choice, so the pill knows where it is.
+ * one picked, like the bottom bar's. [item] draws choice i: the modifier it gets must go on the choice, so the pill
+ * knows where it is, and `cover()` says how much of it the pill covers now (0 to 1), to be read only while drawing
+ * or placing, so a choice changes color exactly as the pill passes under it instead of fading on its own.
  */
 @Composable
 fun PillChoices(
@@ -94,13 +97,14 @@ fun PillChoices(
     spacing: Dp = 0.dp,
     // The choices share the whole width (each with its weight), instead of keeping to their own.
     fill: Boolean = false,
-    item:@Composable RowScope.(index: Int, place: Modifier) -> Unit,
+    item: @Composable RowScope.(index: Int, place: Modifier, cover: () -> Float) -> Unit,
 ) {
     // Where each choice is, left edge and width, in pixels.
     val spots = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val x = remember { Animatable(0f) }
     val width = remember { Animatable(0f) }
     val target = spots[selected]
+    val chosen by rememberUpdatedState(selected)
     LaunchedEffect(target) {
         val (toX, toWidth) = target ?: return@LaunchedEffect
         if (width.value == 0f) {
@@ -123,7 +127,18 @@ fun PillChoices(
         )
         Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(spacing)) {
             repeat(count) { index ->
-                item(index, Modifier.onPlaced { spots[index] = it.positionInParent().x to it.size.width.toFloat() })
+                val cover = remember(index) {
+                    {
+                        val (left, w) = spots[index] ?: (0f to 0f)
+                        if (width.value <= 0f || w <= 0f) {
+                            if (index == chosen) 1f else 0f
+                        } else {
+                            val overlap = minOf(left + w, x.value + width.value) - maxOf(left, x.value)
+                            (overlap / w).coerceIn(0f, 1f)
+                        }
+                    }
+                }
+                item(index, Modifier.onPlaced { spots[index] = it.positionInParent().x to it.size.width.toFloat() }, cover)
             }
         }
     }

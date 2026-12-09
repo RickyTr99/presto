@@ -55,6 +55,9 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     private var favorites = Favorites.list.value
     private var me = Telegram.account.value
     private var sendingId: Long? = null
+    // How far the sending ring has filled, and what moves it.
+    private var sendProgress = 0f
+    private var filling: Job? = null
     private var sentId: Long? = null
     private var armedId: Long? = null
     private var disarm: Job? = null
@@ -137,7 +140,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
             val item = GridItem.Builder()
                 .setTitle(title)
                 .setText(recipient)
-                .setImage(TileImages.icon(carContext, message, state, ::invalidate), GridItem.IMAGE_TYPE_LARGE)
+                .setImage(TileImages.icon(carContext, message, state, ::invalidate, sendProgress), GridItem.IMAGE_TYPE_LARGE)
                 .setOnClickListener { onTap(message) }
             items.addItem(item.build())
         }
@@ -165,20 +168,52 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         disarm?.cancel()
         armedId = null
         sendingId = message.id
-        invalidate()
+        startFilling()
         sendFromCar(this, message.chatId, message.chatTitle, message.text, message.location) { result ->
-            sendingId = null
-            if (result == Telegram.SendResult.Sent) {
-                sentId = message.id
-                unsent?.cancel()
-                unsent = lifecycleScope.launch {
-                    delay(2_000)
-                    sentId = null
-                    invalidate()
+            lifecycleScope.launch {
+                finishFilling()
+                sendingId = null
+                if (result == Telegram.SendResult.Sent) {
+                    sentId = message.id
+                    unsent?.cancel()
+                    unsent = lifecycleScope.launch {
+                        delay(2_000)
+                        sentId = null
+                        invalidate()
+                    }
                 }
+                invalidate()
             }
-            invalidate()
         }
+    }
+
+    /**
+     * The ring fills while the message goes: fast at first, then slower and slower towards 90%, since how long the
+     * server takes isn't known; the answer closes it. Android Auto only redraws on a new template, so it moves in
+     * steps a few times a second.
+     */
+    private fun startFilling() {
+        filling?.cancel()
+        sendProgress = 0f
+        invalidate()
+        filling = lifecycleScope.launch {
+            val start = System.currentTimeMillis()
+            while (true) {
+                delay(FILL_STEP_MS)
+                val seconds = (System.currentTimeMillis() - start) / 1000f
+                sendProgress = 0.9f * (1f - kotlin.math.exp(-seconds / 1.2f))
+                invalidate()
+            }
+        }
+    }
+
+    /** The answer came: the ring closes, briefly, before the tile says how it went. */
+    private suspend fun finishFilling() {
+        filling?.cancel()
+        filling = null
+        sendProgress = 1f
+        invalidate()
+        delay(FILL_STEP_MS * 2)
     }
 
     // The chats.
@@ -261,6 +296,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     private companion object {
+        const val FILL_STEP_MS = 150L
         const val TAB_MESSAGES = "messages"
         const val TAB_CHATS = "chats"
         const val SELF = "me"
